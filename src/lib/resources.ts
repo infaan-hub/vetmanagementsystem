@@ -1,0 +1,820 @@
+import type { NextRequest } from "next/server";
+import type { Client, User } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { getUserFromRequest } from "@/lib/auth";
+import {
+  detailError,
+  fail,
+  handleError,
+  iso,
+  isoDate,
+  json,
+  money,
+  num,
+  parseBody,
+  str,
+  strOrNull,
+  toDateOrNull,
+  toDecimalOrNull,
+  toIntOrNull,
+  type ParsedBody,
+} from "@/lib/http";
+
+// ---------------------------------------------------------------------------
+// Permission architecture (ported from the Django viewsets):
+//  - doctorFull : doctor CRUD, client read-only (own records)
+//      visits, allergies, vitals, communications, medical-notes,
+//      medications, documents, treatments
+//  - clientFull : client CRUD, doctor read-only
+//      patients, appointments
+//  - receipts   : doctor CRUD (matches the doctor-only Receipts UI),
+//      client read-only (own receipts) — the Django class had this inverted
+//      relative to the UI, which made doctor receipt entry impossible.
+//  - clients    : any authenticated user, scoped to their own client row(s)
+// Roles: doctor = User.isStaff, customer = everyone else (as in Django).
+// ---------------------------------------------------------------------------
+type Mode = "doctorFull" | "clientFull" | "receipts" | "clients";
+
+const DOCUMENT_TYPES = ["Rabies Certificate", "Spay/Neuter Certificate", "Referral", "Other"];
+
+async function clientForUser(user: User): Promise<Client | null> {
+  return prisma.client.findFirst({ where: { userId: user.id } });
+}
+
+function requireClient(client: Client | null): Client {
+  if (!client) fail(400, "Client profile not found for current user");
+  return client as Client;
+}
+
+async function requirePatient(id: unknown): Promise<{ id: number; clientId: number }> {
+  const patientId = toIntOrNull(id);
+  if (!patientId) fail(400, "Patient is required");
+  const patient = await prisma.patient.findUnique({ where: { id: patientId } });
+  if (!patient) fail(404, "Patient not found");
+  return patient as { id: number; clientId: number };
+}
+
+async function requireClientRow(id: unknown): Promise<Client> {
+  const clientId = toIntOrNull(id);
+  if (!clientId) fail(400, "Client is required");
+  const row = await prisma.client.findUnique({ where: { id: clientId } });
+  if (!row) fail(404, "Client not found");
+  return row;
+}
+
+async function requireVisit(id: unknown): Promise<{ id: number; patientId: number }> {
+  const visitId = toIntOrNull(id);
+  if (!visitId) fail(400, "Visit is required");
+  const visit = await prisma.visit.findUnique({ where: { id: visitId } });
+  if (!visit) fail(404, "Visit not found");
+  return visit as { id: number; patientId: number };
+}
+
+function visitPatientOwner(row: any): number | null {
+  return row?.visit?.patient?.clientId ?? row?.patient?.clientId ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Serializers (output shapes preserved from the DRF serializers, including
+// the frontend-facing aliases those serializers added).
+// ---------------------------------------------------------------------------
+export const serializers: Record<string, (row: any) => any> = {
+  clients: (r) => ({ id: r.id, full_name: r.fullName, phone: r.phone, user: r.userId }),
+
+  patients: (r) => ({
+    id: r.id,
+    name: r.name,
+    species: r.species,
+    breed: r.breed ?? null,
+    gender: r.gender,
+    color: r.color ?? null,
+    date_of_birth: isoDate(r.dateOfBirth),
+    weight_kg: money(r.weightKg),
+    photo: r.photoData ?? null,
+    photo_data: r.photoData ?? null,
+    client: r.clientId,
+    patient_id: r.patientId,
+  }),
+
+  appointments: (r) => ({
+    id: r.id,
+    patient: r.patientId,
+    patient_name: r.patient?.name ?? "",
+    client: r.clientId,
+    date: iso(r.date),
+    appointment_date: iso(r.date),
+    reason: r.reason ?? null,
+    status: "Scheduled",
+    created_at: iso(r.createdAt),
+  }),
+
+  receipts: (r) => ({
+    id: r.id,
+    client: r.clientId,
+    client_name: r.client?.fullName ?? "",
+    amount: money(r.amount),
+    status: r.status,
+    date: isoDate(r.date),
+    issued_date: isoDate(r.date),
+    created_at: iso(r.createdAt),
+  }),
+
+  allergies: (r) => ({
+    id: r.id,
+    patient: r.patientId,
+    patient_name: r.patient?.name ?? "",
+    description: r.description,
+    severity_level: r.severityLevel ?? null,
+    created_at: iso(r.createdAt),
+  }),
+
+  visits: (r) => ({
+    id: r.id,
+    patient: r.patientId,
+    patient_name: r.patient?.name ?? "",
+    veterinarian: r.veterinarianId ?? null,
+    visit_date: iso(r.visitDate),
+    visit_status: r.visitStatus,
+    location_status: r.locationStatus ?? null,
+    age_months: r.ageMonths ?? null,
+    notes: r.notes ?? null,
+    created_at: iso(r.createdAt),
+  }),
+
+  vitals: (r) => {
+    const respiration = r.respiration ?? null;
+    const weightKg =
+      r.weightKg !== null && r.weightKg !== undefined
+        ? num(r.weightKg)
+        : r.weightLbs !== null && r.weightLbs !== undefined
+          ? Math.round((Number(r.weightLbs) / 2.20462) * 100) / 100
+          : null;
+    return {
+      id: r.id,
+      visit: r.visitId ?? null,
+      patient: r.visit?.patientId ?? r.patientId ?? null,
+      patient_name: r.visit?.patient?.name ?? r.patient?.name ?? "",
+      temperature: num(r.temperature),
+      heart_rate: r.heartRate ?? null,
+      respiration,
+      respiratory_rate: respiration,
+      weight_lbs: money(r.weightLbs),
+      weight_oz: money(r.weightOz),
+      weight_kg: weightKg,
+      recorded_at: iso(r.recordedAt),
+      notes: r.notes ?? "",
+    };
+  },
+
+  communications: (r) => ({
+    id: r.id,
+    client: r.clientId,
+    message: r.message,
+    note: r.message,
+    date: iso(r.date),
+    created_at: iso(r.date),
+    saved_by: r.savedById ?? null,
+  }),
+
+  "medical-notes": (r) => ({
+    id: r.id,
+    visit: r.visitId,
+    patient: r.visit?.patientId ?? null,
+    patient_name: r.visit?.patient?.name ?? "",
+    note: r.note,
+    body: r.note,
+    created_at: iso(r.createdAt),
+  }),
+
+  medications: (r) => ({
+    id: r.id,
+    visit: r.visitId,
+    patient: r.visit?.patientId ?? null,
+    patient_name: r.visit?.patient?.name ?? "",
+    name: r.name,
+    dosage: r.dosage,
+    frequency: r.frequency,
+    duration: r.duration ?? null,
+    notes: r.notes ?? null,
+    instructions: r.notes ?? null,
+  }),
+
+  documents: (r) => ({
+    id: r.id,
+    patient: r.patientId,
+    patient_name: r.patient?.name ?? "",
+    file: r.fileData ? `data:${r.mimeType || "application/octet-stream"};base64,${r.fileData}` : r.file ? `/media/${r.file}` : null,
+    file_name: r.fileName ?? null,
+    document_type: r.documentType,
+    title: r.documentType,
+    description: r.description ?? "",
+    issued_date: isoDate(r.issuedDate),
+    created_at: isoDate(r.issuedDate),
+  }),
+
+  treatments: (r) => ({
+    id: r.id,
+    visit: r.visitId,
+    patient: r.visit?.patientId ?? null,
+    patient_name: r.visit?.patient?.name ?? "",
+    name: r.diagnosis,
+    description: r.treatmentDescription,
+    diagnosis: r.diagnosis,
+    treatment_description: r.treatmentDescription,
+    date: isoDate(r.followUpDate) ?? "",
+    follow_up_date: isoDate(r.followUpDate),
+    veterinarian:
+      r.visit?.veterinarian
+        ? r.visit.veterinarian.fullName || r.visit.veterinarian.username || String(r.visit.veterinarian.id)
+        : "-",
+    created_at: isoDate(r.followUpDate) ?? "",
+  }),
+};
+
+// ---------------------------------------------------------------------------
+// Per-resource configuration: mode, prisma delegate, include, scoping,
+// ownership check, create/update mapping.
+// ---------------------------------------------------------------------------
+interface ResourceConfig {
+  mode: Mode;
+  delegate: any;
+  include?: any;
+  orderBy?: any;
+  scopeWhere: (user: User, client: Client | null) => any;
+  owns: (row: any, user: User, client: Client | null) => boolean;
+  createData: (user: User, client: Client | null, body: ParsedBody) => Promise<any>;
+  updateData: (existing: any, user: User, client: Client | null, body: ParsedBody) => Promise<any>;
+  filterWhere?: (user: User, client: Client | null, searchParams: URLSearchParams) => any;
+}
+
+function visitInclude() {
+  return { patient: true, veterinarian: true };
+}
+// For resources hanging off a Visit (notes/medications/treatments), the
+// patient/veterinarian are reached through the visit relation.
+function visitChildInclude() {
+  return { visit: { include: { patient: true, veterinarian: true } } };
+}
+function patientInclude() {
+  return { patient: true };
+}
+
+const resources: Record<string, ResourceConfig> = {
+  clients: {
+    mode: "clients",
+    delegate: prisma.client,
+    scopeWhere: (user) => (user.isStaff ? {} : { userId: user.id }),
+    owns: (row, user) => user.isStaff || row.userId === user.id,
+    createData: async (user, _c, body) => {
+      const f = body.fields;
+      const fullName = str(f.full_name);
+      if (!fullName) fail(400, "Full name is required");
+      const userId = user.isStaff ? toIntOrNull(f.user) ?? user.id : user.id;
+      return { userId, fullName, phone: str(f.phone) ?? "" };
+    },
+    updateData: async (row, user, _c, body) => {
+      const f = body.fields;
+      const data: any = {};
+      if (body.has("full_name")) data.fullName = str(f.full_name);
+      if (body.has("phone")) data.phone = str(f.phone) ?? "";
+      if (user.isStaff && body.has("user")) data.userId = toIntOrNull(f.user) ?? row.userId;
+      data.userId = user.isStaff ? data.userId ?? row.userId : row.userId;
+      return data;
+    },
+  },
+
+  patients: {
+    mode: "clientFull",
+    delegate: prisma.patient,
+    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
+    owns: (_row, _u, client) => !!client && _row.clientId === client.id,
+    createData: async (user, client, body) => {
+      const f = body.fields;
+      const clientId = user.isStaff
+        ? (await requireClientRow(f.client)).id
+        : requireClient(client).id;
+      const data = await patientFields(body, clientId, true);
+      return data;
+    },
+    updateData: async (row, user, client, body) => {
+      const f = body.fields;
+      const clientId = user.isStaff
+        ? body.has("client")
+          ? (await requireClientRow(f.client)).id
+          : row.clientId
+        : requireClient(client).id;
+      return patientFields(body, clientId, false);
+    },
+  },
+
+  appointments: {
+    mode: "clientFull",
+    delegate: prisma.appointment,
+    include: patientInclude(),
+    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
+    owns: (row, _u, client) => !!client && row.clientId === client.id,
+    createData: async (user, client, body) => {
+      const f = body.fields;
+      const patient = await requirePatient(f.patient);
+      const own = requireClient(client);
+      if (!user.isStaff && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
+      const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
+      if (!date) fail(400, "Appointment date is required");
+      return { patientId: patient.id, clientId: own.id, date, reason: str(f.reason) ?? null };
+    },
+    updateData: async (row, user, client, body) => {
+      const f = body.fields;
+      const own = requireClient(client);
+      const data: any = { clientId: own.id };
+      if (body.has("patient")) {
+        const patient = await requirePatient(f.patient);
+        if (!user.isStaff && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
+        data.patientId = patient.id;
+      }
+      const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
+      if (date) data.date = date;
+      if (body.has("reason")) data.reason = str(f.reason);
+      return data;
+    },
+  },
+
+  receipts: {
+    mode: "receipts",
+    delegate: prisma.receipt,
+    include: { client: true },
+    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
+    owns: (row, _u, client) => !!client && row.clientId === client.id,
+    createData: async (_u, _c, body) => {
+      const f = body.fields;
+      const clientRow = await requireClientRow(f.client);
+      const amount = toDecimalOrNull(f.amount);
+      if (amount === null) fail(400, "Amount is required");
+      const date = toDateOrNull(f.date) || toDateOrNull(f.issued_date);
+      if (!date) fail(400, "Date is required");
+      return { clientId: clientRow.id, amount, date, status: str(f.status) || "Pending" };
+    },
+    updateData: async (row, _u, _c, body) => {
+      const f = body.fields;
+      const data: any = {};
+      if (body.has("client")) data.clientId = (await requireClientRow(f.client)).id;
+      if (body.has("amount")) {
+        const amount = toDecimalOrNull(f.amount);
+        if (amount === null) fail(400, "Amount is required");
+        data.amount = amount;
+      }
+      const date = toDateOrNull(f.date) || toDateOrNull(f.issued_date);
+      if (date) data.date = date;
+      if (body.has("status")) data.status = str(f.status) || row.status;
+      return data;
+    },
+  },
+
+  allergies: {
+    mode: "doctorFull",
+    delegate: prisma.allergyAlert,
+    include: patientInclude(),
+    scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
+    owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    createData: async (_u, _c, body) => {
+      const f = body.fields;
+      const patient = await requirePatient(f.patient);
+      if (!str(f.description)) fail(400, "Description is required");
+      return { patientId: patient.id, description: str(f.description), severityLevel: strOrNull(f.severity_level) };
+    },
+    updateData: async (_row, _u, _c, body) => {
+      const f = body.fields;
+      const data: any = {};
+      if (body.has("patient")) data.patientId = (await requirePatient(f.patient)).id;
+      if (body.has("description")) data.description = str(f.description);
+      if (body.has("severity_level")) data.severityLevel = strOrNull(f.severity_level);
+      return data;
+    },
+  },
+
+  visits: {
+    mode: "doctorFull",
+    delegate: prisma.visit,
+    include: visitInclude(),
+    scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
+    owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { patientId: p } : {};
+    },
+    createData: async (_u, _c, body) => visitFields(body),
+    updateData: async (_row, _u, _c, body) => visitFields(body, true),
+  },
+
+  vitals: {
+    mode: "doctorFull",
+    delegate: prisma.vitalSign,
+    include: { visit: { include: { patient: true } }, patient: true },
+    scopeWhere: (_u, client) =>
+      client ? { OR: [{ visit: { patient: { clientId: client.id } } }, { patient: { clientId: client.id } }] } : { id: -1 },
+    owns: (row, _u, client) =>
+      !!client && (row.visit?.patient?.clientId === client.id || row.patient?.clientId === client.id),
+    createData: async (_u, _c, body) => vitalFields(body),
+    updateData: async (_row, _u, _c, body) => vitalFields(body, true),
+  },
+
+  communications: {
+    mode: "doctorFull",
+    delegate: prisma.clientCommunicationNote,
+    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
+    owns: (row, _u, client) => !!client && row.clientId === client.id,
+    createData: async (user, _c, body) => {
+      const f = body.fields;
+      const clientRow = await requireClientRow(f.client);
+      const message = str(f.message) ?? str(f.note);
+      if (!message) fail(400, "Message is required");
+      const date = toDateOrNull(f.date);
+      return { clientId: clientRow.id, message, savedById: user.id, ...(date ? { date } : {}) };
+    },
+    updateData: async (_row, _u, _c, body) => {
+      const f = body.fields;
+      const data: any = {};
+      if (body.has("client")) data.clientId = (await requireClientRow(f.client)).id;
+      const message = str(f.message) ?? str(f.note);
+      if (message !== undefined) data.message = message;
+      return data;
+    },
+  },
+
+  "medical-notes": {
+    mode: "doctorFull",
+    delegate: prisma.clientNote,
+    include: visitChildInclude(),
+    scopeWhere: (_u, client) => (client ? { visit: { patient: { clientId: client.id } } } : { id: -1 }),
+    owns: (row, _u, client) => !!client && visitPatientOwner(row) === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { visit: { patientId: p } } : {};
+    },
+    createData: async (_u, _c, body) => {
+      const f = body.fields;
+      const visit = await requireVisit(f.visit);
+      const note = str(f.note) ?? str(f.body);
+      if (!note) fail(400, "Note is required");
+      return { visitId: visit.id, note };
+    },
+    updateData: async (_row, _u, _c, body) => {
+      const f = body.fields;
+      const data: any = {};
+      if (body.has("visit")) data.visitId = (await requireVisit(f.visit)).id;
+      const note = str(f.note) ?? str(f.body);
+      if (note !== undefined) data.note = note;
+      return data;
+    },
+  },
+
+  medications: {
+    mode: "doctorFull",
+    delegate: prisma.medication,
+    include: visitChildInclude(),
+    scopeWhere: (_u, client) => (client ? { visit: { patient: { clientId: client.id } } } : { id: -1 }),
+    owns: (row, _u, client) => !!client && visitPatientOwner(row) === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { visit: { patientId: p } } : {};
+    },
+    createData: async (_u, _c, body) => {
+      const f = body.fields;
+      const visit = await requireVisit(f.visit);
+      if (!str(f.name)) fail(400, "Name is required");
+      return {
+        visitId: visit.id,
+        name: str(f.name),
+        dosage: str(f.dosage) ?? "",
+        frequency: str(f.frequency) ?? "",
+        duration: strOrNull(f.duration),
+        notes: str(f.notes) ?? str(f.instructions) ?? null,
+      };
+    },
+    updateData: async (_row, _u, _c, body) => {
+      const f = body.fields;
+      const data: any = {};
+      if (body.has("visit")) data.visitId = (await requireVisit(f.visit)).id;
+      if (body.has("name")) data.name = str(f.name);
+      if (body.has("dosage")) data.dosage = str(f.dosage) ?? "";
+      if (body.has("frequency")) data.frequency = str(f.frequency) ?? "";
+      if (body.has("duration")) data.duration = strOrNull(f.duration);
+      const notes = str(f.notes) ?? str(f.instructions);
+      if (notes !== undefined) data.notes = notes;
+      return data;
+    },
+  },
+
+  documents: {
+    mode: "doctorFull",
+    delegate: prisma.document,
+    include: patientInclude(),
+    scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
+    owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    createData: async (_u, _c, body) => documentFields(body, true),
+    updateData: async (_row, _u, _c, body) => documentFields(body, false),
+  },
+
+  treatments: {
+    mode: "doctorFull",
+    delegate: prisma.treatmentPlan,
+    include: visitChildInclude(),
+    scopeWhere: (_u, client) => (client ? { visit: { patient: { clientId: client.id } } } : { id: -1 }),
+    owns: (row, _u, client) => !!client && visitPatientOwner(row) === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { visit: { patientId: p } } : {};
+    },
+    createData: async (_u, _c, body) => treatmentFields(body),
+    updateData: async (row, _u, _c, body) => treatmentFields(body, row),
+  },
+};
+
+async function patientFields(body: ParsedBody, clientId: number, isCreate: boolean): Promise<any> {
+  const f = body.fields;
+  const data: any = { clientId };
+  if (isCreate || body.has("name")) {
+    if (!str(f.name)) fail(400, "Name is required");
+    data.name = str(f.name);
+  }
+  if (isCreate || body.has("species")) data.species = str(f.species) ?? "";
+  if (body.has("breed")) data.breed = strOrNull(f.breed);
+  if (isCreate || body.has("gender")) data.gender = str(f.gender) ?? "";
+  if (body.has("color")) data.color = strOrNull(f.color);
+  if (body.has("date_of_birth")) data.dateOfBirth = toDateOrNull(f.date_of_birth);
+  if (body.has("weight_kg")) data.weightKg = toDecimalOrNull(f.weight_kg);
+
+  const photoFile = body.files["photo"];
+  const photoData = str(f.photo_data);
+  if (photoData && photoData.startsWith("data:image/")) {
+    data.photoData = photoData;
+  } else if (photoFile) {
+    const bytes = Buffer.from(await photoFile.arrayBuffer());
+    const mime = photoFile.type || "image/jpeg";
+    data.photoData = `data:${mime};base64,${bytes.toString("base64")}`;
+    data.photo = photoFile.name;
+  }
+  if (isCreate) {
+    let patientId = str(f.patient_id);
+    if (!patientId) patientId = `P-${Math.floor(Math.random() * 900000 + 100000)}`;
+    data.patientId = patientId;
+  }
+  return data;
+}
+
+async function visitFields(body: ParsedBody, isUpdate = false): Promise<any> {
+  const f = body.fields;
+  const data: any = {};
+  if (!isUpdate || body.has("patient")) data.patientId = (await requirePatient(f.patient)).id;
+  if (body.has("veterinarian")) {
+    const vetId = toIntOrNull(f.veterinarian);
+    if (vetId !== null) {
+      const vet = await prisma.user.findUnique({ where: { id: vetId } });
+      if (!vet) fail(400, "Veterinarian not found");
+    }
+    data.veterinarianId = vetId;
+  }
+  const visitDate = toDateOrNull(f.visit_date);
+  if (visitDate) data.visitDate = visitDate;
+  else if (!isUpdate) fail(400, "Visit date is required");
+  if (body.has("visit_status")) data.visitStatus = str(f.visit_status) || "Checked-in";
+  if (body.has("location_status")) data.locationStatus = strOrNull(f.location_status);
+  if (body.has("age_months")) data.ageMonths = toIntOrNull(f.age_months);
+  if (body.has("notes")) data.notes = strOrNull(f.notes);
+  return data;
+}
+
+async function vitalFields(body: ParsedBody, isUpdate = false): Promise<any> {
+  const f = body.fields;
+  const data: any = {};
+  let visitId = toIntOrNull(f.visit);
+  let patientId = toIntOrNull(f.patient);
+  if (visitId) {
+    const visit = await requireVisit(visitId);
+    patientId = visit.patientId;
+  } else if (patientId && !isUpdate) {
+    await requirePatient(patientId);
+    // Attach to the patient's most recent visit when one exists (the Django
+    // serializer silently saved patient-only vitals with a null visit).
+    const latest = await prisma.visit.findFirst({
+      where: { patientId },
+      orderBy: { visitDate: "desc" },
+    });
+    if (latest) visitId = latest.id;
+  }
+  if (!isUpdate || body.has("visit") || body.has("patient")) {
+    data.visitId = visitId;
+    data.patientId = patientId;
+  }
+  if (body.has("temperature")) data.temperature = toDecimalOrNull(f.temperature);
+  if (body.has("heart_rate")) data.heartRate = toIntOrNull(f.heart_rate);
+  const respiration = f.respiration ?? f.respiratory_rate;
+  if (respiration !== undefined) data.respiration = toIntOrNull(respiration);
+  if (body.has("weight_lbs")) data.weightLbs = toDecimalOrNull(f.weight_lbs);
+  if (body.has("weight_oz")) data.weightOz = toDecimalOrNull(f.weight_oz);
+  if (body.has("weight_kg")) data.weightKg = toDecimalOrNull(f.weight_kg);
+  if (body.has("notes")) data.notes = str(f.notes) ?? null;
+  const recordedAt = toDateOrNull(f.recorded_at);
+  if (recordedAt) data.recordedAt = recordedAt;
+  return data;
+}
+
+async function documentFields(body: ParsedBody, isCreate: boolean): Promise<any> {
+  const f = body.fields;
+  const data: any = {};
+  if (isCreate || body.has("patient")) data.patientId = (await requirePatient(f.patient)).id;
+
+  const title = (str(f.title) ?? "").trim();
+  const typeInput = str(f.document_type) || title;
+  if (body.has("title") || body.has("document_type") || isCreate) {
+    data.documentType = DOCUMENT_TYPES.includes(typeInput) ? typeInput : "Other";
+  }
+  if (body.has("description")) data.description = str(f.description) ?? null;
+  const issued = toDateOrNull(f.issued_date);
+  if (issued) data.issuedDate = issued;
+  else if (isCreate) data.issuedDate = new Date();
+
+  const file = body.files["file"];
+  if (file) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    data.fileData = bytes.toString("base64");
+    data.fileName = file.name;
+    data.mimeType = file.type || guessMime(file.name);
+    data.file = `documents/${file.name}`;
+  } else if (isCreate) {
+    fail(400, "File is required for new document");
+  }
+  return data;
+}
+
+function guessMime(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase();
+  const map: Record<string, string> = {
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+  };
+  return (ext && map[ext]) || "application/octet-stream";
+}
+
+async function treatmentFields(body: ParsedBody, existing?: any): Promise<any> {
+  const f = body.fields;
+  const data: any = {};
+  let visitId = toIntOrNull(f.visit) ?? existing?.visitId ?? null;
+  const patientId = toIntOrNull(f.patient);
+  if (!visitId && patientId) {
+    const latest = await prisma.visit.findFirst({
+      where: { patientId },
+      orderBy: { visitDate: "desc" },
+    });
+    if (latest) visitId = latest.id;
+  }
+  if (!visitId) fail(400, "Visit is required. Select a patient with at least one visit.");
+  await requireVisit(visitId);
+  data.visitId = visitId;
+
+  const name = str(f.name) ?? "";
+  const diagnosis = str(f.diagnosis) || name || existing?.diagnosis || "";
+  if (!diagnosis) fail(400, "Treatment name is required.");
+  data.diagnosis = diagnosis;
+  data.treatmentDescription =
+    str(f.treatment_description) || str(f.description) || existing?.treatmentDescription || diagnosis;
+  const followUp = toDateOrNull(f.follow_up_date) || toDateOrNull(f.date);
+  if (followUp) data.followUpDate = followUp;
+  else if (body.has("date") && f.date === null) data.followUpDate = null;
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Generic resource handlers
+// ---------------------------------------------------------------------------
+function writeAllowed(mode: Mode, user: User): boolean {
+  switch (mode) {
+    case "doctorFull":
+    case "receipts":
+      return user.isStaff;
+    case "clientFull":
+      return !user.isStaff;
+    case "clients":
+      return true;
+  }
+}
+
+async function fetchScoped(
+  cfg: ResourceConfig,
+  id: number,
+  user: User,
+  client: Client | null
+): Promise<any | null> {
+  if (!Number.isInteger(id)) return null;
+  const row = await cfg.delegate.findUnique({ where: { id }, include: cfg.include });
+  if (!row) return null;
+  if (user.isStaff && cfg.mode !== "clients") return row;
+  if (cfg.mode === "clients" && user.isStaff) return row;
+  return cfg.owns(row, user, client) ? row : null;
+}
+
+export function resourceHandlers(name: string) {
+  const cfg = resources[name];
+  const serialize = serializers[name];
+
+  async function withUser(req: NextRequest) {
+    const user = await getUserFromRequest(req);
+    if (!user) return { user: null, client: null, error: detailError(401, "Authentication credentials were not provided.") };
+    const client = user.isStaff ? null : await clientForUser(user);
+    return { user, client, error: null };
+  }
+
+  async function GET(req: NextRequest) {
+    try {
+      const { user, client, error } = await withUser(req);
+      if (error) return error;
+      const where: any = user!.isStaff && cfg.mode !== "clients" ? {} : cfg.scopeWhere(user!, client);
+      const merged = { ...where, ...(cfg.filterWhere ? cfg.filterWhere(user!, client, req.nextUrl.searchParams) : {}) };
+      // Deep-merge OR scope (vitals) with filter keys safely.
+      const finalWhere =
+        Object.keys(merged).length > 1 && merged.OR
+          ? { AND: [merged] }
+          : merged;
+      const rows = await cfg.delegate.findMany({
+        where: finalWhere,
+        include: cfg.include,
+        orderBy: cfg.orderBy ?? { id: "asc" },
+      });
+      return json(rows.map(serialize));
+    } catch (e) {
+      return handleError(e);
+    }
+  }
+
+  async function POST(req: NextRequest) {
+    try {
+      const { user, client, error } = await withUser(req);
+      if (error) return error;
+      if (!writeAllowed(cfg.mode, user!)) {
+        return detailError(403, "You do not have permission to perform this action.");
+      }
+      const body = await parseBody(req);
+      const data = await cfg.createData(user!, client, body);
+      const row = await cfg.delegate.create({ data, include: cfg.include });
+      return json(serialize(row), 201);
+    } catch (e) {
+      return handleError(e);
+    }
+  }
+
+  async function GET_ONE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+    try {
+      const { user, client, error } = await withUser(req);
+      if (error) return error;
+      const { id } = await ctx.params;
+      const row = await fetchScoped(cfg, Number(id), user!, client);
+      if (!row) return detailError(404, "Not found.");
+      return json(serialize(row));
+    } catch (e) {
+      return handleError(e);
+    }
+  }
+
+  async function update(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+    try {
+      const { user, client, error } = await withUser(req);
+      if (error) return error;
+      if (!writeAllowed(cfg.mode, user!)) {
+        return detailError(403, "You do not have permission to perform this action.");
+      }
+      const { id } = await ctx.params;
+      const existing = await fetchScoped(cfg, Number(id), user!, client);
+      if (!existing) return detailError(404, "Not found.");
+      const body = await parseBody(req);
+      const data = await cfg.updateData(existing, user!, client, body);
+      const row = await cfg.delegate.update({ where: { id: existing.id }, data, include: cfg.include });
+      return json(serialize(row));
+    } catch (e) {
+      return handleError(e);
+    }
+  }
+
+  async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+    try {
+      const { user, client, error } = await withUser(req);
+      if (error) return error;
+      if (!writeAllowed(cfg.mode, user!)) {
+        return detailError(403, "You do not have permission to perform this action.");
+      }
+      const { id } = await ctx.params;
+      const existing = await fetchScoped(cfg, Number(id), user!, client);
+      if (!existing) return detailError(404, "Not found.");
+      await cfg.delegate.delete({ where: { id: existing.id } });
+      return new Response(null, { status: 204 });
+    } catch (e) {
+      return handleError(e);
+    }
+  }
+
+  return { GET, POST, GET_ONE, update, DELETE };
+}
+
+export { clientForUser, fetchScoped, resources };

@@ -1,0 +1,255 @@
+// Vet Management System — Prisma schema (Next.js full-stack on Neon Postgres)
+// Same entities, relations and permission architecture as the previous Django
+// models, expressed as Prisma models mapped to snake_case tables.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique @db.VarChar(150)
+  email        String    @unique @db.VarChar(254)
+  password     String    @db.VarChar(256)
+  fullName     String    @default("") @map("full_name") @db.VarChar(150)
+  firstName    String    @default("") @map("first_name") @db.VarChar(150)
+  lastName     String    @default("") @map("last_name") @db.VarChar(150)
+  phone        String?   @db.VarChar(20)
+  address      String?   @db.Text
+  clientId     String?   @unique @map("client_id") @db.VarChar(10)
+  isStaff      Boolean   @default(false) @map("is_staff")
+  isSuperuser  Boolean   @default(false) @map("is_superuser")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLogin    DateTime? @map("last_login") @db.Timestamptz(6)
+  dateJoined   DateTime  @default(now()) @map("date_joined") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  doctorProfile DoctorProfile?
+  clients       Client[]
+  visits        Visit[] // as veterinarian
+
+  @@map("users")
+}
+
+model DoctorProfile {
+  id             Int     @id @default(autoincrement())
+  userId         Int     @unique @map("user_id")
+  specialization String  @default("") @db.VarChar(120)
+  phone          String  @default("") @db.VarChar(30)
+  isActive       Boolean @default(true) @map("is_active")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("doctor_profiles")
+}
+
+model Client {
+  id       Int    @id @default(autoincrement())
+  userId   Int    @map("user_id")
+  fullName String @map("full_name") @db.VarChar(255)
+  phone    String @default("") @db.VarChar(20)
+
+  user          User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patients      Patient[]
+  appointments  Appointment[]
+  receipts      Receipt[]
+  communications ClientCommunicationNote[]
+
+  @@index([userId])
+  @@map("clients")
+}
+
+model Patient {
+  id          Int      @id @default(autoincrement())
+  patientId   String   @unique @map("patient_id") @db.VarChar(20)
+  clientId    Int      @map("client_id")
+  name        String   @db.VarChar(100)
+  species     String   @db.VarChar(50)
+  breed       String?  @db.VarChar(100)
+  gender      String   @db.VarChar(20)
+  color       String?  @db.VarChar(50)
+  dateOfBirth DateTime? @map("date_of_birth") @db.Date
+  weightKg    Decimal? @map("weight_kg") @db.Decimal(6, 2)
+  photo       String?  @db.VarChar(255)
+  photoData   String?  @map("photo_data") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  allergies   AllergyAlert[]
+  visits      Visit[]
+  documents   Document[]
+  appointments Appointment[]
+  vitals      VitalSign[]
+
+  @@index([clientId])
+  @@map("patients")
+}
+
+model AllergyAlert {
+  id            Int      @id @default(autoincrement())
+  patientId     Int      @map("patient_id")
+  description   String   @db.Text
+  severityLevel String?  @map("severity_level") @db.VarChar(50)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@map("allergy_alerts")
+}
+
+model Visit {
+  id            Int      @id @default(autoincrement())
+  patientId     Int      @map("patient_id")
+  veterinarianId Int?     @map("veterinarian_id")
+  visitDate     DateTime @map("visit_date") @db.Timestamptz(6)
+  // Checked-in | Ready for discharge | Discharged
+  visitStatus   String   @default("Checked-in") @map("visit_status") @db.VarChar(50)
+  locationStatus String? @map("location_status") @db.VarChar(100)
+  ageMonths     Int?     @map("age_months")
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  veterinarian User?         @relation(fields: [veterinarianId], references: [id], onDelete: SetNull)
+  vitals       VitalSign[]
+  medicalNotes ClientNote[]
+  medications  Medication[]
+  treatments   TreatmentPlan[]
+
+  @@index([patientId])
+  @@index([veterinarianId])
+  @@map("visits")
+}
+
+model VitalSign {
+  id           Int       @id @default(autoincrement())
+  visitId      Int?      @map("visit_id")
+  // Patient-only vitals (no visit selected in the UI) are kept via this FK.
+  patientId    Int?      @map("patient_id")
+  weightLbs    Decimal?  @map("weight_lbs") @db.Decimal(6, 2)
+  weightOz     Decimal?  @map("weight_oz") @db.Decimal(6, 2)
+  weightKg     Decimal?  @map("weight_kg") @db.Decimal(6, 2)
+  temperature  Decimal?  @db.Decimal(4, 1)
+  respiration  Int?
+  heartRate    Int?      @map("heart_rate")
+  notes        String?   @db.Text
+  recordedAt   DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  visit   Visit?   @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@index([patientId])
+  @@map("vital_signs")
+}
+
+model ClientCommunicationNote {
+  id       Int      @id @default(autoincrement())
+  clientId Int      @map("client_id")
+  message  String   @db.Text
+  date     DateTime @default(now()) @db.Timestamptz(6)
+  savedById Int?    @map("saved_by_id")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@map("client_communication_notes")
+}
+
+model ClientNote {
+  id        Int      @id @default(autoincrement())
+  visitId   Int      @map("visit_id")
+  note      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("client_notes")
+}
+
+model Medication {
+  id        Int     @id @default(autoincrement())
+  visitId   Int     @map("visit_id")
+  name      String  @db.VarChar(100)
+  dosage    String  @db.VarChar(50)
+  frequency String  @db.VarChar(50)
+  duration  String? @db.VarChar(50)
+  notes     String? @db.Text
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("medications")
+}
+
+model Document {
+  id           Int      @id @default(autoincrement())
+  patientId    Int      @map("patient_id")
+  // Rabies Certificate | Spay/Neuter Certificate | Referral | Other
+  documentType String   @map("document_type") @db.VarChar(50)
+  file         String?  @db.VarChar(255)
+  fileName     String?  @map("file_name") @db.VarChar(255)
+  mimeType     String?  @map("mime_type") @db.VarChar(120)
+  fileData     String?  @map("file_data") @db.Text
+  description  String?  @db.Text
+  issuedDate   DateTime @map("issued_date") @db.Date
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@map("documents")
+}
+
+model TreatmentPlan {
+  id                  Int       @id @default(autoincrement())
+  visitId             Int       @map("visit_id")
+  diagnosis           String    @db.Text
+  treatmentDescription String   @map("treatment_description") @db.Text
+  followUpDate        DateTime? @map("follow_up_date") @db.Date
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("treatment_plans")
+}
+
+model Appointment {
+  id        Int      @id @default(autoincrement())
+  patientId Int      @map("patient_id")
+  clientId  Int      @map("client_id")
+  date      DateTime @db.Timestamptz(6)
+  reason    String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@index([clientId])
+  @@map("appointments")
+}
+
+model Receipt {
+  id        Int      @id @default(autoincrement())
+  clientId  Int      @map("client_id")
+  amount    Decimal  @db.Decimal(10, 2)
+  date      DateTime @db.Date
+  // Pending | Paid | Cancelled
+  status    String   @default("Pending") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@map("receipts")
+}
