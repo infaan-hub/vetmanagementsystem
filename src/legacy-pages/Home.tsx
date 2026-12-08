@@ -199,10 +199,7 @@ export default function Home() {
       ? [{ label: "Go to Doctor Dashboard", href: "/doctor-dashboard" }]
       : role === "customer"
         ? [{ label: "Go to Customer Dashboard", href: "/customer-dashboard" }]
-        : [
-            { label: "Create Customer Account", href: "/register" },
-            { label: "Register as Doctor", href: "/doctor/register" },
-          ];
+        : [];
 
   async function handleContactSubmit(e: any) {
     e.preventDefault();
@@ -299,11 +296,13 @@ export default function Home() {
               Manage pets, appointments, treatments, and medical records in one
               secure and easy platform for doctors and customers.
             </p>
-            <div className="hero-actions">
-              {heroActions.map((a) => (
-                <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
-              ))}
-            </div>
+            {heroActions.length > 0 && (
+              <div className="hero-actions">
+                {heroActions.map((a) => (
+                  <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -337,28 +336,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="home-panel split premium reveal">
-          <div className="premium-card">
-            <h3>Why Choose Us 🐾</h3>
-            <div className="trust-grid">
-              <article className="trust-item">
-                <span className="trust-badge">Fast</span>
-                <p>Quick workflows for doctors and customers.</p>
-              </article>
-              <article className="trust-item">
-                <span className="trust-badge">Secure</span>
-                <p>Protected records and controlled access.</p>
-              </article>
-              <article className="trust-item">
-                <span className="trust-badge">Reliable</span>
-                <p>Stable data tracking for every patient case.</p>
-              </article>
-              <article className="trust-item">
-                <span className="trust-badge">Easy</span>
-                <p>Clean screens that are simple to use daily.</p>
-              </article>
-            </div>
-          </div>
+        <section className="home-panel premium reveal">
           <div className="premium-card contact-card" id="contact">
             <h3>Contact Us 🐾</h3>
             <a className="contact-line" href="mailto:infaanhameed@gmail.com"><strong>Email</strong> infaanhameed@gmail.com</a>
@@ -396,19 +374,6 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="home-panel banner reveal">
-          <h3>New here? Create your account 🐾</h3>
-          <div className="banner-actions">
-            <Link href="/register" className="home-btn black">Create Customer Account</Link>
-            <Link href="/doctor/register" className="home-btn black">Register as Doctor</Link>
-          </div>
-          <h3 style={{ marginTop: 18 }}>Already have an account? 🐾</h3>
-          <div className="banner-actions">
-            {authActions.map((a) => (
-              <Link key={a.label} href={a.href} className="home-btn black">{a.label}</Link>
-            ))}
-          </div>
-        </section>
       </main>
 
       <footer className="home-footer">
@@ -574,11 +539,6 @@ export default function Home() {
         }
         .feature-card h4 { margin: 0 0 6px; }
         .feature-card p { margin: 0; color: #333; line-height: 1.45; font-size: 14px; }
-        .split {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 14px;
-        }
         .premium {
           background: transparent;
           box-shadow: none;
@@ -596,33 +556,6 @@ export default function Home() {
           margin: 0 0 10px;
           font-size: 23px;
           letter-spacing: .2px;
-        }
-        .trust-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-        }
-        .trust-item {
-          background: rgba(255, 255, 255, 0.72);
-          border: 1px solid rgba(0, 0, 0, 0.08);
-          border-radius: 14px;
-          padding: 12px;
-        }
-        .trust-badge {
-          display: inline-block;
-          background: #111;
-          color: #fff;
-          border-radius: 999px;
-          font-size: 12px;
-          font-weight: 700;
-          padding: 5px 10px;
-          margin-bottom: 8px;
-        }
-        .trust-item p {
-          margin: 0;
-          font-size: 14px;
-          line-height: 1.45;
-          color: #2d2d2d;
         }
         .contact-card {
           background: linear-gradient(165deg, rgba(18,18,18,0.9), rgba(44,44,44,0.82));
@@ -647,14 +580,6 @@ export default function Home() {
           letter-spacing: .8px;
           opacity: 0.82;
           margin-bottom: 2px;
-        }
-        .banner { text-align: center; }
-        .banner-actions {
-          display: flex;
-          justify-content: center;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-top: 10px;
         }
         .home-btn {
           text-decoration: none;
@@ -939,11 +864,31 @@ export default function Home() {
             text-align: center;
             box-sizing: border-box;
           }
-          .split {
-            grid-template-columns: 1fr;
+          /* Features on phones: 2 per row, but compact so the cards
+             stay short instead of becoming thin, tall rectangles.
+             minmax(0, 1fr) keeps both columns equal and prevents
+             overflow; the image scales with the card width via
+             aspect-ratio instead of a fixed 160px height. */
+          .feature-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
           }
-          .trust-grid {
-            grid-template-columns: 1fr;
+          .feature-card {
+            padding: 8px;
+          }
+          .feature-card-image {
+            height: auto;
+            aspect-ratio: 4 / 3;
+            margin-bottom: 8px;
+          }
+          .feature-card h4 {
+            font-size: 14px;
+            line-height: 1.3;
+            margin: 0 0 4px;
+          }
+          .feature-card p {
+            font-size: 12px;
+            line-height: 1.4;
           }
         }
         @media (max-width: 430px) {
@@ -953,6 +898,17 @@ export default function Home() {
           .home-panel {
             padding: 14px;
             border-radius: 12px;
+          }
+          /* Small phones: still 2 per row, just tighter spacing
+             so each card keeps a bit more usable width. */
+          .feature-grid {
+            gap: 6px;
+          }
+          .feature-card {
+            padding: 6px;
+          }
+          .feature-card h4 {
+            font-size: 13px;
           }
           .home-btn {
             flex: 1 1 100%;
