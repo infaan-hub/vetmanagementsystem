@@ -275,15 +275,28 @@ export default function Home() {
 
       <main className="home-main" id="main-content" tabIndex={-1}>
         <section className="home-panel hero reveal">
-          <h2>Welcome to Veterinary Management System🐾</h2>
-          <p className="page-desc">
-            Manage pets, appointments, treatments, and medical records in one
-            secure and easy platform for doctors and customers.
-          </p>
-          <div className="hero-actions">
-            {heroActions.map((a) => (
-              <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
-            ))}
+          <div className="hero-text">
+            <h2>Welcome to Veterinary Management System🐾</h2>
+            <p className="page-desc">
+              Manage pets, appointments, treatments, and medical records in one
+              secure and easy platform for doctors and customers.
+            </p>
+            <div className="hero-actions">
+              {heroActions.map((a) => (
+                <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
+              ))}
+            </div>
+          </div>
+          <div className="hero-paw-wrap" aria-hidden="true">
+            <div className="hero-paw-circle">
+              <svg className="hero-paw" viewBox="0 0 100 100" role="img" aria-label="" fill="#111">
+                <ellipse cx="50" cy="70" rx="21" ry="17" />
+                <ellipse cx="20" cy="44" rx="7" ry="10" transform="rotate(-18 20 44)" />
+                <ellipse cx="37" cy="29" rx="7.5" ry="11" transform="rotate(-6 37 29)" />
+                <ellipse cx="58" cy="27" rx="7.5" ry="11" transform="rotate(6 58 27)" />
+                <ellipse cx="77" cy="40" rx="7" ry="10" transform="rotate(18 77 40)" />
+              </svg>
+            </div>
           </div>
         </section>
 
@@ -472,8 +485,34 @@ export default function Home() {
           box-shadow: 0 14px 30px rgba(0, 0, 0, 0.16);
           padding: 20px;
         }
-        .hero h2 { margin: 0 0 8px; font-size: 32px; }
+        .hero {
+          display: flex;
+          align-items: center;
+          gap: 28px;
+        }
+        .hero-text { flex: 1; min-width: 0; }
+        .hero h2 {
+          margin: 0 0 12px;
+          font-size: clamp(2.6rem, 7vw, 6rem);
+          line-height: 1.05;
+          font-weight: 800;
+        }
         .hero p { margin: 0; font-size: 17px; line-height: 1.6; }
+        .hero-paw-wrap { flex-shrink: 0; }
+        .hero-paw-circle {
+          width: clamp(170px, 26vw, 320px);
+          aspect-ratio: 1;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.92);
+          box-shadow: 0 24px 50px rgba(0, 0, 0, 0.18), inset 0 2px 10px rgba(255, 255, 255, 0.9);
+          display: grid;
+          place-items: center;
+        }
+        .hero-paw { width: 56%; height: auto; fill: #111; }
+        .hero .home-btn {
+          padding: 14px 28px;
+          font-size: 17px;
+        }
         .feature-grid {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -847,12 +886,26 @@ export default function Home() {
             flex: 1 1 calc(50% - 8px);
             text-align: center;
           }
+          .hero {
+            flex-direction: column-reverse;
+            align-items: stretch;
+          }
+          .hero-paw-wrap { align-self: center; }
+          .hero-paw-circle { width: min(200px, 55vw); }
           .hero h2 {
-            font-size: 25px;
-            line-height: 1.3;
+            font-size: clamp(2.6rem, 11vw, 3.4rem);
+            line-height: 1.08;
           }
           .hero p {
             font-size: 15px;
+          }
+          .hero-actions {
+            flex-direction: column;
+          }
+          .hero-actions .home-btn {
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
           }
           .split {
             grid-template-columns: 1fr;
