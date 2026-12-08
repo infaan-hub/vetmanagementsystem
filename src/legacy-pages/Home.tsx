@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import vmsLogo from "@/assets/vmslogo.jpeg";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Home() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -18,6 +18,24 @@ export default function Home() {
   // (login buttons) hydrates cleanly, then swap to dashboard/logout.
   useEffect(() => {
     setRole(localStorage.getItem("role"));
+  }, []);
+
+  // Close the sidebar drawer on Escape / outside click.
+  useEffect(() => {
+    function onClick(e: MouseEvent) {
+      if (!((e.target as HTMLElement).closest(".home-sidebar, .home-topbar"))) {
+        setMobileNavOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    }
+    document.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   // Close the mobile menu on outside click / Escape.
@@ -215,26 +233,40 @@ export default function Home() {
   }
 
   return (
-    <div className="home-root">
+    <div className={`home-root ${mobileNavOpen ? "sidebar-open" : ""}`}>
       <a href="#main-content" className="skip-link">Skip to content</a>
+      <div className="home-layout">
+      <aside className="home-sidebar" id="home-sidebar">
+        <h1 className="sr-only">Veterinary Management System</h1>
+        <SidebarBrand />
+        <nav className="home-side-nav" aria-label="Home">
+          <Link href="/home" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Home</Link>
+          {authActions.map((a) => (
+            <Link key={a.label} href={a.href} className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>{a.label}</Link>
+          ))}
+          {!role && (
+            <>
+              <Link href="/register" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Create Customer Account</Link>
+              <Link href="/doctor/register" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Register as Doctor</Link>
+            </>
+          )}
+          <a href="#features" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Features</a>
+          <a href="#contact" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Contact Us</a>
+        </nav>
+      </aside>
+      <div className="home-content">
       <header className="home-topbar">
-        <h1 className="home-brand-h1">
-          <Link href="/home" className="home-brand" aria-label="Veterinary Management System — home">
-            <img src={vmsLogo.src} alt="" className="home-logo" width={40} height={40} />
-            <span>Veterinary Management System🐾</span>
-          </Link>
-        </h1>
         <button
           type="button"
           className="home-menu-btn"
-          aria-label="Toggle home menu"
+          aria-label="Toggle sidebar menu"
           aria-expanded={mobileNavOpen}
-          aria-controls="home-actions"
+          aria-controls="home-sidebar"
           onClick={() => setMobileNavOpen((v) => !v)}
         >
           {"\u2630"}
         </button>
-        <div id="home-actions" className={`home-actions ${mobileNavOpen ? "open" : ""}`}>
+        <div id="home-actions" className="home-actions">
           {authActions.map((a) => (
             <Link key={a.label} href={a.href} className="home-btn" onClick={() => setMobileNavOpen(false)}>{a.label}</Link>
           ))}
@@ -255,7 +287,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="home-panel reveal">
+        <section className="home-panel reveal" id="features">
           <h3>Features 🐾</h3>
           <div className="feature-tabs" role="group" aria-label="Filter features by audience">
             {([
@@ -370,6 +402,8 @@ export default function Home() {
         </nav>
         <p>(c) {new Date().getFullYear()} Veterinary Management System</p>
       </footer>
+      </div>
+      </div>
 
       {showTop && (
         <button
@@ -737,6 +771,65 @@ export default function Home() {
           outline: 3px solid #0b5cff;
           outline-offset: 2px;
         }
+        .home-layout {
+          display: flex;
+          align-items: stretch;
+          min-height: 100vh;
+        }
+        .home-sidebar {
+          box-sizing: border-box;
+          width: 260px;
+          flex-shrink: 0;
+          background: rgba(255, 255, 255, 0.78);
+          backdrop-filter: blur(12px);
+          border-right: 1px solid rgba(0,0,0,0.08);
+          padding: 20px 16px;
+          position: sticky;
+          top: 0;
+          height: 100vh;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+        }
+        .home-content {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+        }
+        .home-side-nav {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          margin-top: 8px;
+        }
+        .side-nav-link { text-align: center; }
+        .home-actions { margin-left: auto; }
+        .sr-only {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
+        }
+        @media (max-width: 900px) {
+          .home-sidebar { display: none; }
+          .home-root.sidebar-open .home-sidebar {
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: min(300px, 85vw);
+            height: 100dvh;
+            z-index: 9998;
+            border-radius: 0 18px 18px 0;
+            box-shadow: 18px 0 40px rgba(0,0,0,0.35);
+          }
+          .home-menu-btn { display: grid; place-items: center; }
+          .home-actions { display: none; }
+        }
         @media (max-width: 768px) {
           .home-topbar h1 {
             width: 100%;
@@ -749,9 +842,6 @@ export default function Home() {
           .home-actions {
             width: 100%;
             display: none;
-          }
-          .home-actions.open {
-            display: flex;
           }
           .home-btn {
             flex: 1 1 calc(50% - 8px);
