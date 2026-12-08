@@ -289,12 +289,19 @@ export default function Home() {
           </div>
           <div className="hero-paw-wrap" aria-hidden="true">
             <div className="hero-paw-circle">
-              <svg className="hero-paw" viewBox="0 0 100 100" role="img" aria-label="" fill="#111">
-                <ellipse cx="50" cy="70" rx="21" ry="17" />
-                <ellipse cx="20" cy="44" rx="7" ry="10" transform="rotate(-18 20 44)" />
-                <ellipse cx="37" cy="29" rx="7.5" ry="11" transform="rotate(-6 37 29)" />
-                <ellipse cx="58" cy="27" rx="7.5" ry="11" transform="rotate(6 58 27)" />
-                <ellipse cx="77" cy="40" rx="7" ry="10" transform="rotate(18 77 40)" />
+              <svg className="hero-paw" viewBox="0 0 200 200" role="img" aria-label="" fill="#111">
+                <defs>
+                  <filter id="heroPawShadow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="7" stdDeviation="7" floodColor="#111827" floodOpacity="0.28" />
+                  </filter>
+                </defs>
+                <g filter="url(#heroPawShadow)" transform="rotate(-8 100 100)">
+                  <path d="M100 112 C74 112 54 132 52 156 C50 180 68 194 100 194 C132 194 150 180 148 156 C146 132 126 112 100 112 Z" />
+                  <ellipse cx="42" cy="108" rx="14" ry="20" transform="rotate(-26 42 108)" />
+                  <ellipse cx="74" cy="70" rx="15" ry="22" transform="rotate(-9 74 70)" />
+                  <ellipse cx="126" cy="70" rx="15" ry="22" transform="rotate(9 126 70)" />
+                  <ellipse cx="158" cy="108" rx="14" ry="20" transform="rotate(26 158 108)" />
+                </g>
               </svg>
             </div>
           </div>
@@ -500,15 +507,34 @@ export default function Home() {
         .hero p { margin: 0; font-size: 17px; line-height: 1.6; }
         .hero-paw-wrap { flex-shrink: 0; }
         .hero-paw-circle {
+          position: relative;
           width: clamp(170px, 26vw, 320px);
           aspect-ratio: 1;
           border-radius: 50%;
-          background: rgba(255, 255, 255, 0.92);
-          box-shadow: 0 24px 50px rgba(0, 0, 0, 0.18), inset 0 2px 10px rgba(255, 255, 255, 0.9);
+          background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f4f6f9 55%, #e8edf3 100%);
+          border: 1px solid rgba(17, 24, 39, 0.06);
+          box-shadow: 0 30px 60px rgba(17, 24, 39, 0.18), inset 0 2px 12px rgba(255, 255, 255, 0.9), inset 0 -10px 24px rgba(17, 24, 39, 0.06);
           display: grid;
           place-items: center;
+          animation: heroFloat 6s ease-in-out infinite;
         }
-        .hero-paw { width: 56%; height: auto; fill: #111; }
+        .hero-paw-circle::after {
+          content: "";
+          position: absolute;
+          inset: 11px;
+          border-radius: 50%;
+          border: 1.5px dashed rgba(17, 17, 17, 0.14);
+          animation: heroRingSpin 36s linear infinite;
+          pointer-events: none;
+        }
+        .hero-paw { width: 62%; height: auto; fill: #111; }
+        @keyframes heroFloat {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-8px); }
+        }
+        @keyframes heroRingSpin {
+          to { transform: rotate(360deg); }
+        }
         .hero .home-btn {
           padding: 14px 28px;
           font-size: 17px;
@@ -794,6 +820,7 @@ export default function Home() {
         @media (prefers-reduced-motion: reduce) {
           .reveal-enabled .reveal { opacity: 1; transform: none; transition: none; }
           .feature-card, .home-btn, .home-tab, .whatsapp-btn, .contact-submit, .back-to-top { transition: none; }
+          .hero-paw-circle, .hero-paw-circle::after { animation: none; }
         }
         .skip-link:focus-visible,
         .home-brand:focus-visible,
