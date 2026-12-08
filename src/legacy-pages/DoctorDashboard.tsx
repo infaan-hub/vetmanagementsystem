@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API from "@/lib/api";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function DoctorDashboard() {
   const [stats, setStats] = useState({
@@ -146,7 +147,7 @@ body{
   border-radius:18px;
   padding:16px 22px;
   display:flex;
-  justify-content:space-between;
+  justify-content:flex-end;
   align-items:center;
   position:relative;
   z-index:1000;
@@ -299,6 +300,7 @@ body{
       `}</style>
 
       <aside className="sidebar">
+        <SidebarBrand />
         <h2>VMS Doctor Panel🩺</h2>
         <nav className="nav">
           <a className="active" href="/doctor/">
@@ -318,7 +320,7 @@ body{
 
       <main className="main">
         <div className="topbar">
-          <h1>Veterinary Management System Doctor Dashboard🩺🐾</h1>
+          
 
           <div className="profile">
             <button className="profile-btn" id="profileBtn" onClick={() => setMenuOpen((v) => !v)}>

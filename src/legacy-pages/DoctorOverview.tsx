@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import API from "@/lib/api";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function DoctorOverview() {
   const [clients, setClients] = useState<any[]>([]);
@@ -190,6 +191,7 @@ body{
       `}</style>
 
       <aside className="sidebar">
+        <SidebarBrand />
         <h2>🩺 VMS Overview</h2>
         <nav className="nav">
           <a href="/doctor">Dashboard</a>
@@ -208,7 +210,7 @@ body{
 
       <main className="main">
         <div className="topbar">
-          <h1>Veterinary Management System Doctor Overview 🩺🐾</h1>
+          
           <p className="page-desc">Key clinical insights and next actions at a glance.</p>
           <div className="profile">
             <button className="profile-btn" onClick={() => setMenuOpen((v) => !v)}>

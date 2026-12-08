@@ -3,6 +3,7 @@
 ﻿import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Vitals() {
   const [patients, setPatients] = useState<any[]>([]);
@@ -152,6 +153,7 @@ export default function Vitals() {
       <style>{crudThemeStyles}</style>
       <div className="crud-shell">
       <aside className="crud-sidebar">
+        <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
         <nav className="crud-nav">
           <a href="/doctor-dashboard">Dashboard</a>

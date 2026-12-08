@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API from "@/lib/api";
 import { logout } from "@/utils/auth";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function CustomerDashboard() {
   const initialized = useRef(false);
@@ -266,7 +267,7 @@ body{
   border-radius:18px;
   padding:16px 22px;
   display:flex;
-  justify-content:space-between;
+  justify-content:flex-end;
   align-items:center;
   position:relative;
   z-index:1000;
@@ -377,6 +378,7 @@ body{
       `}</style>
 
       <aside className="sidebar">
+        <SidebarBrand />
         <h2>VMS Customer panel🐾</h2>
         <nav className="nav">
           <a className="active" href="/customer-dashboard">
@@ -390,7 +392,7 @@ body{
 
       <main className="main">
         <div className="topbar">
-          <h1>Veterinary Management System Dashboard🐾</h1>
+          
           <div className="profile">
             <div
               className="profile-btn"

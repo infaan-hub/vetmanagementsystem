@@ -3,6 +3,7 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Patients() {
   const fileRef = useRef<any>(null);
@@ -342,6 +343,7 @@ export default function Patients() {
       <style>{crudThemeStyles}</style>
       <div className="crud-shell">
       <aside className="crud-sidebar">
+        <SidebarBrand />
         <h2>VMS Customer Panel</h2>
         <nav className="crud-nav">
           <a href="/customer-dashboard">Dashboard</a>

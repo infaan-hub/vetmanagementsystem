@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Allergies() {
   const [patients, setPatients] = useState<any[]>([]);
@@ -137,6 +138,7 @@ export default function Allergies() {
         }
       `}</style>
       <aside className="sidebar">
+        <SidebarBrand />
         <h2>VMS Doctor</h2>
         <nav className="nav">
           <a href="/doctor">Dashboard</a>

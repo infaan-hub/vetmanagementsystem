@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Receipts() {
   const [receipts, setReceipts] = useState<any[]>([]);
@@ -181,6 +182,7 @@ export default function Receipts() {
       `}</style>
 
       <aside className="sidebar">
+        <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
         <nav className="nav">
           <a href="/doctor-dashboard">Dashboard</a>

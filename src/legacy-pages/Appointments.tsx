@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import API from "@/lib/api";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Appointments() {
   const [clients, setClients] = useState<any[]>([]);
@@ -198,6 +199,7 @@ export default function Appointments() {
       `}</style>
 
       <aside className="sidebar">
+        <SidebarBrand />
         <h2>VMS Customer Panel</h2>
         <nav className="nav">
           <a href="/customer-dashboard">Dashboard</a>

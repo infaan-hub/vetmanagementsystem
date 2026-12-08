@@ -4,6 +4,7 @@
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import { generatePatientReportPdf, loadPatientReportData } from "@/utils/patientReportPdf";
+import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Documents() {
   const fileRef = useRef<any>(null);
@@ -161,6 +162,7 @@ export default function Documents() {
       <style>{crudThemeStyles}</style>
       <div className="crud-shell">
       <aside className="crud-sidebar">
+        <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
         <nav className="crud-nav">
           <a href="/doctor-dashboard">Dashboard</a>
