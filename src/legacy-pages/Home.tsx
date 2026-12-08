@@ -275,18 +275,7 @@ export default function Home() {
 
       <main className="home-main" id="main-content" tabIndex={-1}>
         <section className="home-panel hero reveal">
-          <div className="hero-text">
-            <h2>Welcome to Veterinary Management System🐾</h2>
-            <p className="page-desc">
-              Manage pets, appointments, treatments, and medical records in one
-              secure and easy platform for doctors and customers.
-            </p>
-            <div className="hero-actions">
-              {heroActions.map((a) => (
-                <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
-              ))}
-            </div>
-          </div>
+          <h2 className="hero-title">Veterinary Management System🐾</h2>
           <div className="hero-paw-wrap" aria-hidden="true">
             <div className="hero-paw-circle">
               <svg className="hero-paw" viewBox="0 0 200 200" role="img" aria-label="" fill="#111">
@@ -303,6 +292,17 @@ export default function Home() {
                   <ellipse cx="158" cy="108" rx="14" ry="20" transform="rotate(26 158 108)" />
                 </g>
               </svg>
+            </div>
+          </div>
+          <div className="hero-rest">
+            <p className="page-desc">
+              Manage pets, appointments, treatments, and medical records in one
+              secure and easy platform for doctors and customers.
+            </p>
+            <div className="hero-actions">
+              {heroActions.map((a) => (
+                <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
+              ))}
             </div>
           </div>
         </section>
@@ -493,11 +493,15 @@ export default function Home() {
           padding: 20px;
         }
         .hero {
-          display: flex;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas: "title paw" "rest paw";
           align-items: center;
-          gap: 28px;
+          column-gap: 28px;
         }
-        .hero-text { flex: 1; min-width: 0; }
+        .hero-title { grid-area: title; }
+        .hero-paw-wrap { grid-area: paw; }
+        .hero-rest { grid-area: rest; }
         .hero h2 {
           margin: 0 0 12px;
           font-size: clamp(2.6rem, 7vw, 6rem);
@@ -914,10 +918,11 @@ export default function Home() {
             text-align: center;
           }
           .hero {
-            flex-direction: column-reverse;
-            align-items: stretch;
+            grid-template-columns: 1fr;
+            grid-template-areas: "title" "paw" "rest";
+            row-gap: 14px;
           }
-          .hero-paw-wrap { align-self: center; }
+          .hero-paw-wrap { justify-self: center; }
           .hero-paw-circle { width: min(200px, 55vw); }
           .hero h2 {
             font-size: clamp(2.6rem, 11vw, 3.4rem);
