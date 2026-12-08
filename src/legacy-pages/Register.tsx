@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import API from "@/lib/api";
 import { useRouter } from "next/navigation";
 
@@ -54,10 +55,12 @@ export default function CustomerRegister() {
       style={{
         fontFamily: '"Segoe UI",Tahoma,Verdana,sans-serif',
         minHeight: "100vh",
+        boxSizing: "border-box",
+        position: "relative",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-        padding: "40px 16px",
+        padding: "48px 16px 24px",
         backgroundImage:
           "url('https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg')",
         backgroundSize: "cover",
@@ -65,23 +68,43 @@ export default function CustomerRegister() {
         backgroundRepeat: "repeat"
       }}
     >
+      <Link
+        href="/home"
+        style={{
+          position: "absolute",
+          top: "16px",
+          left: "16px",
+          zIndex: 1,
+          color: "#111",
+          fontWeight: 700,
+          textDecoration: "underline",
+          background: "rgba(255,255,255,0.72)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          padding: "6px 12px",
+          borderRadius: "999px"
+        }}
+      >
+        {"< Home"}
+      </Link>
       <div
         style={{
           background: "rgba(255,255,255,0.72)",
           backdropFilter: "blur(14px)",
           WebkitBackdropFilter: "blur(14px)",
           boxShadow: "0 18px 40px rgba(0,0,0,0.18)",
-          borderRadius: "18px",
-          padding: "40px 30px",
-          maxWidth: "400px",
+          borderRadius: "16px",
+          padding: "28px 22px",
+          maxWidth: "340px",
           width: "100%",
+          boxSizing: "border-box",
           textAlign: "center"
         }}
       >
-        <h1 style={{ margin: "0 0 16px", fontSize: "28px" }}>
+        <h1 style={{ margin: "0 0 10px", fontSize: "22px" }}>
           Customer Registration🐾
         </h1>
-        <p style={{ margin: "0 0 24px", color: "#222" }}>
+        <p style={{ margin: "0 0 16px", color: "#222", fontSize: "14px" }}>
           Create a new account to access your client dashboard
         </p>
 
@@ -100,7 +123,7 @@ export default function CustomerRegister() {
 
         <form
           onSubmit={handleSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: "14px", textAlign: "left" }}
+          style={{ display: "flex", flexDirection: "column", gap: "10px", textAlign: "left" }}
         >
           <label htmlFor="full_name">Full Name</label>
           <input
@@ -111,7 +134,7 @@ export default function CustomerRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "12px",
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: "16px",
@@ -128,7 +151,7 @@ export default function CustomerRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "12px",
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: "16px",
@@ -146,7 +169,7 @@ export default function CustomerRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "12px",
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: "16px",
@@ -164,7 +187,7 @@ export default function CustomerRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "12px",
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: "16px",
@@ -176,7 +199,7 @@ export default function CustomerRegister() {
             type="submit"
             disabled={loading}
             style={{
-              padding: "10px 18px",
+              padding: "8px 16px",
               borderRadius: "999px",
               border: "none",
               background: loading ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.85)",
@@ -204,7 +227,7 @@ export default function CustomerRegister() {
           </button>
         </form>
 
-        <p style={{ marginTop: "16px", textAlign: "center" }}>
+        <p style={{ marginTop: "12px", textAlign: "center" }}>
           Already have an account?{" "}
           <span
             onClick={() => router.push("/login")}
