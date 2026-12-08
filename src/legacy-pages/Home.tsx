@@ -8,7 +8,6 @@ export default function Home() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [role, setRole] = useState<string | null>(null);
   const [audience, setAudience] = useState<"all" | "doctor" | "customer">("all");
-  const [stats, setStats] = useState<any>(null);
   const [showTop, setShowTop] = useState(false);
   const [contact, setContact] = useState({ name: "", email: "", phone: "", message: "" });
   const [contactStatus, setContactStatus] = useState("");
@@ -19,14 +18,6 @@ export default function Home() {
   // (login buttons) hydrates cleanly, then swap to dashboard/logout.
   useEffect(() => {
     setRole(localStorage.getItem("role"));
-  }, []);
-
-  // Public counters for the hero stats strip.
-  useEffect(() => {
-    fetch("/api/stats/")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setStats(d); })
-      .catch(() => {});
   }, []);
 
   // Close the mobile menu on outside click / Escape.
@@ -261,20 +252,6 @@ export default function Home() {
             {heroActions.map((a) => (
               <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
             ))}
-          </div>
-          <div className="stats-strip" aria-label="Clinic statistics">
-            <div className="stat-item">
-              <span className="stat-value">{stats ? stats.patients : "—"}</span>
-              <span className="stat-label">Pets Registered</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{stats ? stats.clients : "—"}</span>
-              <span className="stat-label">Happy Clients</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{stats ? stats.appointments : "—"}</span>
-              <span className="stat-label">Appointments</span>
-            </div>
           </div>
         </section>
 
