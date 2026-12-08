@@ -377,22 +377,34 @@ export default function Home() {
           cursor: pointer;
         }
         .home-main {
+          /* border-box: padding is inside the width, so the main column
+             never overflows the viewport on the right (unstable edge). */
+          box-sizing: border-box;
           width: min(1080px, 100%);
           margin: 0 auto;
-          padding: 20px 14px 12px;
+          /* Uniform spacing on all sides: top = bottom, left = right. */
+          padding: 20px 16px;
           display: grid;
-          gap: 14px;
+          gap: 16px;
         }
         .home-panel {
+          box-sizing: border-box;
           background: rgba(255, 255, 255, 0.8);
           backdrop-filter: blur(10px);
           border-radius: 16px;
           box-shadow: 0 14px 30px rgba(0, 0, 0, 0.16);
           padding: 20px;
         }
+        /* Reset the default h3 margins so Features gets the same top
+           spacing inside its panel as the hero title gets in its panel. */
+        .home-panel h3 {
+          margin: 0 0 14px;
+        }
         .hero {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
+          /* Fixed paw track (same clamp the circle used) instead of
+             auto, so the right column width doesn't resize with content. */
+          grid-template-columns: minmax(0, 1fr) clamp(170px, 26vw, 320px);
           grid-template-areas: "title paw" "rest paw";
           align-items: center;
           column-gap: 28px;
@@ -407,10 +419,10 @@ export default function Home() {
           font-weight: 800;
         }
         .hero p { margin: 0; font-size: 17px; line-height: 1.6; }
-        .hero-paw-wrap { flex-shrink: 0; }
+        .hero-paw-wrap { width: 100%; justify-self: end; }
         .hero-paw-circle {
           position: relative;
-          width: clamp(170px, 26vw, 320px);
+          width: 100%;
           aspect-ratio: 1;
           border-radius: 50%;
           background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f4f6f9 55%, #e8edf3 100%);
@@ -418,7 +430,7 @@ export default function Home() {
           box-shadow: 0 30px 60px rgba(17, 24, 39, 0.18), inset 0 2px 12px rgba(255, 255, 255, 0.9), inset 0 -10px 24px rgba(17, 24, 39, 0.06);
           display: grid;
           place-items: center;
-          animation: heroFloat 6s ease-in-out infinite;
+          /* No float animation: the paw (right side) stays perfectly still. */
         }
         .hero-paw-circle::after {
           content: "";
@@ -430,10 +442,6 @@ export default function Home() {
           pointer-events: none;
         }
         .hero-paw { width: 62%; height: auto; fill: #111; }
-        @keyframes heroFloat {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
-        }
         @keyframes heroRingSpin {
           to { transform: rotate(360deg); }
         }
@@ -443,10 +451,14 @@ export default function Home() {
         }
         .feature-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          /* auto-fill (not auto-fit): empty tracks are kept, so cards in
+             the last row keep the same width instead of stretching to
+             the right edge when filtering by audience. */
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
           gap: 10px;
         }
         .feature-card {
+          box-sizing: border-box;
           text-decoration: none;
           color: inherit;
           display: block;
@@ -680,7 +692,7 @@ export default function Home() {
             grid-template-areas: "title" "paw" "rest";
             row-gap: 14px;
           }
-          .hero-paw-wrap { justify-self: center; }
+          .hero-paw-wrap { justify-self: center; width: auto; }
           .hero-paw-circle { width: min(200px, 55vw); }
           .hero h2 {
             font-size: clamp(2.6rem, 11vw, 3.4rem);
@@ -726,7 +738,8 @@ export default function Home() {
         }
         @media (max-width: 430px) {
           .home-main {
-            padding: 14px 10px 10px;
+            /* Same uniform spacing rule as desktop: top = bottom. */
+            padding: 14px 10px;
           }
           .home-panel {
             padding: 14px;

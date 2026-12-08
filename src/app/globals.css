@@ -1,6 +1,9 @@
 html {
   min-height: 100%;
   background-color: #111;
+  /* Always reserve the scrollbar gutter so vw-based sizes and the
+     right edge of the layout don't shift when the scrollbar appears. */
+  scrollbar-gutter: stable;
 }
 
 body {
