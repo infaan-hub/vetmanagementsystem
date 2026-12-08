@@ -191,7 +191,13 @@ export default function CustomerDashboard() {
   }, [chartLabels, chartData]);
 
   useEffect(() => {
-    function closeMenu() {
+    function closeMenu(e) {
+      // Clicks inside the profile area (toggle + menu incl. Logout) must not
+      // close the menu. Relying on the toggle's stopPropagation is not enough
+      // under Next.js, where React's event root is at body/document level and
+      // this document listener runs in the same bubble phase, instantly
+      // closing the menu before it can be used.
+      if ((e.target as HTMLElement).closest(".profile")) return;
       setProfileOpen(false);
     }
     document.addEventListener("click", closeMenu);
@@ -403,7 +409,8 @@ body{
               <p>Email: {profile.email || "-"}</p>
               <button
                 className="logout-btn"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   logout("customer");
                 }}
               >
