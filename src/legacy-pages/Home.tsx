@@ -9,10 +9,6 @@ export default function Home() {
   const [role, setRole] = useState<string | null>(null);
   const [audience, setAudience] = useState<"all" | "doctor" | "customer">("all");
   const [showTop, setShowTop] = useState(false);
-  const [contact, setContact] = useState({ name: "", email: "", phone: "", message: "" });
-  const [contactStatus, setContactStatus] = useState("");
-  const [contactError, setContactError] = useState(false);
-  const [contactSending, setContactSending] = useState(false);
 
   // Role-aware header/CTAs: read after mount so server-rendered markup
   // (login buttons) hydrates cleanly, then swap to dashboard/logout.
@@ -201,34 +197,6 @@ export default function Home() {
         ? [{ label: "Go to Customer Dashboard", href: "/customer-dashboard" }]
         : [];
 
-  async function handleContactSubmit(e: any) {
-    e.preventDefault();
-    setContactError(false);
-    setContactStatus("");
-    setContactSending(true);
-    try {
-      const res = await fetch("/api/contact/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(contact),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.detail || "Could not send your message. Please try again.");
-      setContact({ name: "", email: "", phone: "", message: "" });
-      setContactStatus(data?.detail || "Message received. We will get back to you soon.");
-    } catch (err: any) {
-      setContactError(true);
-      setContactStatus(err?.message || "Could not send your message. Please try again.");
-    } finally {
-      setContactSending(false);
-    }
-  }
-
-  function handleContactChange(e: any) {
-    const { name, value } = e.target;
-    setContact((s) => ({ ...s, [name]: value }));
-  }
-
   return (
     <div className={`home-root ${mobileNavOpen ? "sidebar-open" : ""}`}>
       <a href="#main-content" className="skip-link">Skip to content</a>
@@ -248,7 +216,7 @@ export default function Home() {
             </>
           )}
           <a href="#features" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Features</a>
-          <a href="#contact" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Contact Us</a>
+          <Link href="/home/contact" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Contact Us</Link>
         </nav>
       </aside>
       <div className="home-content">
@@ -336,44 +304,6 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="home-panel premium reveal">
-          <div className="premium-card contact-card" id="contact">
-            <h3>Contact Us 🐾</h3>
-            <a className="contact-line" href="mailto:infaanhameed@gmail.com"><strong>Email</strong> infaanhameed@gmail.com</a>
-            <a className="contact-line" href="tel:+255711252758"><strong>Phone</strong> +255 711 252 758</a>
-            <a className="contact-line" href="https://www.google.com/maps/search/?api=1&query=Morrocco+Street%2C+Fuoni%2C+Zanzibar" target="_blank" rel="noreferrer"><strong>Address</strong> Morrocco Street, Fuoni, Zanzibar</a>
-            <p className="contact-line"><strong>Opening Hours</strong> Mon – Sat: 8:00 AM – 6:00 PM · Sunday: Emergency only</p>
-            <p className="contact-line"><strong>Emergency</strong> Call or WhatsApp us any time for urgent pet care</p>
-            <a className="whatsapp-btn" href="https://wa.me/255711252758" target="_blank" rel="noreferrer" aria-label="Chat with us on WhatsApp">💬 Chat on WhatsApp</a>
-            <form className="contact-form" onSubmit={handleContactSubmit} aria-label="Send us a message">
-              <label>
-                Your Name
-                <input name="name" value={contact.name} onChange={handleContactChange} required autoComplete="name" placeholder="Full name" />
-              </label>
-              <label>
-                Email
-                <input name="email" type="email" value={contact.email} onChange={handleContactChange} required autoComplete="email" placeholder="you@example.com" />
-              </label>
-              <label>
-                Phone (optional)
-                <input name="phone" type="tel" value={contact.phone} onChange={handleContactChange} autoComplete="tel" placeholder="+255 ..." />
-              </label>
-              <label>
-                Message
-                <textarea name="message" value={contact.message} onChange={handleContactChange} required rows={3} placeholder="How can we help your pet?" />
-              </label>
-              <button type="submit" className="contact-submit" disabled={contactSending}>
-                {contactSending ? "Sending..." : "Send Message"}
-              </button>
-              {contactStatus && (
-                <p className={`contact-status ${contactError ? "error" : "success"}`} role="status" aria-live="polite">
-                  {contactStatus}
-                </p>
-              )}
-            </form>
-          </div>
-        </section>
-
       </main>
 
       <footer className="home-footer">
@@ -383,7 +313,7 @@ export default function Home() {
           <Link href="/doctor/login">Doctor Login</Link>
           <Link href="/register">Customer Register</Link>
           <Link href="/doctor/register">Doctor Register</Link>
-          <a href="#contact">Contact Us</a>
+          <Link href="/home/contact">Contact Us</Link>
         </nav>
         <p>(c) {new Date().getFullYear()} Veterinary Management System</p>
       </footer>
@@ -404,10 +334,13 @@ export default function Home() {
       <style>{`
         .home-root {
           min-height: 100vh;
+          min-height: 100dvh;
+          background-color: #111;
           background-image: url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
           background-size: cover;
           background-position: center;
-          background-repeat: repeat;
+          background-repeat: no-repeat;
+          background-attachment: fixed;
           font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
           color: #111;
         }
@@ -539,48 +472,6 @@ export default function Home() {
         }
         .feature-card h4 { margin: 0 0 6px; }
         .feature-card p { margin: 0; color: #333; line-height: 1.45; font-size: 14px; }
-        .premium {
-          background: transparent;
-          box-shadow: none;
-          padding: 0;
-        }
-        .premium-card {
-          background: linear-gradient(145deg, rgba(255,255,255,0.9), rgba(255,255,255,0.72));
-          border: 1px solid rgba(255,255,255,0.62);
-          backdrop-filter: blur(12px);
-          border-radius: 18px;
-          box-shadow: 0 14px 34px rgba(0, 0, 0, 0.14);
-          padding: 18px;
-        }
-        .premium-card h3 {
-          margin: 0 0 10px;
-          font-size: 23px;
-          letter-spacing: .2px;
-        }
-        .contact-card {
-          background: linear-gradient(165deg, rgba(18,18,18,0.9), rgba(44,44,44,0.82));
-          color: #fff;
-          border-color: rgba(255,255,255,0.2);
-        }
-        .contact-card h3 {
-          margin-bottom: 14px;
-        }
-        .contact-line {
-          margin: 0 0 12px;
-          padding: 10px 12px;
-          border-radius: 12px;
-          background: rgba(255,255,255,0.08);
-          border: 1px solid rgba(255,255,255,0.16);
-          line-height: 1.45;
-        }
-        .contact-line strong {
-          display: block;
-          font-size: 12px;
-          text-transform: uppercase;
-          letter-spacing: .8px;
-          opacity: 0.82;
-          margin-bottom: 2px;
-        }
         .home-btn {
           text-decoration: none;
           border-radius: 999px;
@@ -669,59 +560,6 @@ export default function Home() {
         }
         .home-tab:hover { transform: translateY(-2px); }
         .home-tab.active { background: rgba(0,0,0,0.9); color: #fff; }
-        a.contact-line { text-decoration: none; color: inherit; display: block; }
-        a.contact-line:hover { background: rgba(255,255,255,0.16); }
-        .whatsapp-btn {
-          display: inline-block;
-          text-decoration: none;
-          background: #1faa55;
-          color: #fff;
-          border-radius: 999px;
-          padding: 10px 18px;
-          font-weight: 700;
-          margin-bottom: 14px;
-          transition: transform .16s ease, background .16s ease;
-        }
-        .whatsapp-btn:hover { transform: translateY(-2px); background: #178a45; }
-        .contact-form { display: grid; gap: 10px; margin-top: 6px; }
-        .contact-form label {
-          display: grid;
-          gap: 6px;
-          font-size: 12px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: .8px;
-          opacity: 0.95;
-        }
-        .contact-form input,
-        .contact-form textarea {
-          background: rgba(255,255,255,0.1);
-          border: 1px solid rgba(255,255,255,0.25);
-          border-radius: 12px;
-          color: #fff;
-          padding: 10px 12px;
-          font: inherit;
-          font-size: 15px;
-          text-transform: none;
-          letter-spacing: normal;
-        }
-        .contact-form input::placeholder,
-        .contact-form textarea::placeholder { color: rgba(255,255,255,0.55); }
-        .contact-submit {
-          border: none;
-          border-radius: 999px;
-          background: rgba(255,255,255,0.92);
-          color: #111;
-          padding: 10px 18px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: transform .16s ease, background .16s ease;
-        }
-        .contact-submit:hover:not(:disabled) { transform: translateY(-2px); }
-        .contact-submit:disabled { opacity: 0.6; cursor: default; }
-        .contact-status { margin: 0; font-size: 14px; font-weight: 700; }
-        .contact-status.success { color: #7ee2a8; }
-        .contact-status.error { color: #ff9a94; }
         .back-to-top {
           position: fixed;
           right: 18px;
@@ -748,7 +586,7 @@ export default function Home() {
         .reveal-enabled .reveal.in-view { opacity: 1; transform: none; }
         @media (prefers-reduced-motion: reduce) {
           .reveal-enabled .reveal { opacity: 1; transform: none; transition: none; }
-          .feature-card, .home-btn, .home-tab, .whatsapp-btn, .contact-submit, .back-to-top { transition: none; }
+          .feature-card, .home-btn, .home-tab, .back-to-top { transition: none; }
           .hero-paw-circle, .hero-paw-circle::after { animation: none; }
         }
         .skip-link:focus-visible,
@@ -756,13 +594,8 @@ export default function Home() {
         .home-btn:focus-visible,
         .home-tab:focus-visible,
         .feature-card:focus-visible,
-        a.contact-line:focus-visible,
-        .whatsapp-btn:focus-visible,
-        .contact-submit:focus-visible,
         .back-to-top:focus-visible,
-        .footer-links a:focus-visible,
-        .contact-form input:focus-visible,
-        .contact-form textarea:focus-visible {
+        .footer-links a:focus-visible {
           outline: 3px solid #0b5cff;
           outline-offset: 2px;
         }

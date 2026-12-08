@@ -10,7 +10,7 @@ export default function MobileSidebarControl() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
-  const hideOnPaths = ["/", "/home", "/home/", "/login", "/register", "/doctor/login", "/doctor/register", "/logout"];
+  const hideOnPaths = ["/", "/home", "/home/", "/home/contact", "/login", "/register", "/doctor/login", "/doctor/register", "/logout"];
   const shouldHide = hideOnPaths.includes(path ?? "");
 
   function closeSidebar() {

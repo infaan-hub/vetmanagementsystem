@@ -14,7 +14,7 @@ function rateLimited(ip: string): boolean {
   return hits.length > 5;
 }
 
-// POST /api/contact/ — public contact form from the Home page.
+// POST /api/contact/ — public contact form from the /home/contact page.
 // GET  /api/contact/ — doctors (staff) can list received messages.
 export async function POST(req: Request) {
   try {
