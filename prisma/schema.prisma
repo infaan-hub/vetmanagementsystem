@@ -239,6 +239,17 @@ model Appointment {
   @@map("appointments")
 }
 
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(120)
+  email     String   @db.VarChar(254)
+  phone     String?  @db.VarChar(30)
+  message   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("contact_messages")
+}
+
 model Receipt {
   id        Int      @id @default(autoincrement())
   clientId  Int      @map("client_id")

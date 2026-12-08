@@ -1,10 +1,81 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import vmsLogo from "@/assets/vmslogo.jpeg";
 
 export default function Home() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [role, setRole] = useState<string | null>(null);
+  const [audience, setAudience] = useState<"all" | "doctor" | "customer">("all");
+  const [stats, setStats] = useState<any>(null);
+  const [showTop, setShowTop] = useState(false);
+  const [contact, setContact] = useState({ name: "", email: "", phone: "", message: "" });
+  const [contactStatus, setContactStatus] = useState("");
+  const [contactError, setContactError] = useState(false);
+  const [contactSending, setContactSending] = useState(false);
+
+  // Role-aware header/CTAs: read after mount so server-rendered markup
+  // (login buttons) hydrates cleanly, then swap to dashboard/logout.
+  useEffect(() => {
+    setRole(localStorage.getItem("role"));
+  }, []);
+
+  // Public counters for the hero stats strip.
+  useEffect(() => {
+    fetch("/api/stats/")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setStats(d); })
+      .catch(() => {});
+  }, []);
+
+  // Close the mobile menu on outside click / Escape.
+  useEffect(() => {
+    function onClick(e: MouseEvent) {
+      if (!((e.target as HTMLElement).closest(".home-topbar"))) setMobileNavOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    }
+    document.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Back-to-top visibility.
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 600);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Scroll-reveal for panels/cards (only hides content once JS is running).
+  useEffect(() => {
+    const root = document.querySelector(".home-root");
+    root?.classList.add("reveal-enabled");
+    const els = Array.from(document.querySelectorAll(".reveal:not(.in-view)"));
+    if (!("IntersectionObserver" in window)) {
+      els.forEach((el) => el.classList.add("in-view"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add("in-view");
+            io.unobserve(en.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [audience]);
   const pinImages = [
     "https://i.pinimg.com/736x/95/e1/58/95e158868c3ffe27a748e2d7a16ca410.jpg",
     "https://i.pinimg.com/736x/66/f2/7a/66f27a139976bf66316ea089fc022d67.jpg",
@@ -19,72 +90,217 @@ export default function Home() {
       title: "Pet Management",
       description: "Store pet profiles, breed details, and owner links in one place.",
       image: pinImages[0],
+      alt: "A pet with its owner at a veterinary clinic, representing pet profile management",
+      audience: "customer",
+      guest: "/login",
+      customer: "/patients",
+      doctor: "/overview",
     },
     {
       title: "Appointment Booking",
       description: "Track upcoming visits and simplify schedule management.",
       image: pinImages[1],
+      alt: "A calendar being marked for an upcoming veterinary appointment",
+      audience: "customer",
+      guest: "/login",
+      customer: "/appointments",
+      doctor: "/overview",
     },
     {
       title: "Treatment Records",
       description: "Keep diagnosis, treatment plans, and progress history organized.",
       image: pinImages[2],
+      alt: "A veterinarian reviewing a pet's treatment and diagnosis records",
+      audience: "doctor",
+      guest: "/doctor/login",
+      doctor: "/treatments",
+      customer: "/overview",
     },
     {
       title: "Doctor Dashboard",
       description: "Give doctors a fast view of tasks, visits, and patient updates.",
       image: pinImages[3],
+      alt: "A doctor checking clinic tasks and patient updates on a dashboard",
+      audience: "doctor",
+      guest: "/doctor/login",
+      doctor: "/doctor-dashboard",
+      customer: "/customer-dashboard",
     },
     {
       title: "Client Dashboard",
       description: "Help pet owners see records, reminders, and appointment status.",
       image: pinImages[4],
+      alt: "A pet owner viewing their pets' appointments and records",
+      audience: "customer",
+      guest: "/login",
+      customer: "/customer-dashboard",
+      doctor: "/doctor-dashboard",
     },
     {
       title: "Medical Records",
       description: "Securely access complete health history whenever needed.",
       image: pinImages[5],
+      alt: "A complete medical history folder for a pet patient",
+      audience: "all",
+      guest: "/login",
+      customer: "/overview",
+      doctor: "/overview",
     },
     {
-      title: "Treatment Management",
-      description: "Monitor medications, procedures, and care outcomes in real time.",
+      title: "Allergy & Vitals Tracking",
+      description: "Record allergy alerts, weight, temperature, heart rate, and other vital signs at every visit.",
       image: pinImages[0],
+      alt: "Vital signs being measured for a pet during a veterinary visit",
+      audience: "doctor",
+      guest: "/doctor/login",
+      doctor: "/allergies",
+      customer: "/overview",
     },
   ];
 
+  const filteredFeatures =
+    audience === "all"
+      ? features
+      : features.filter((f) => f.audience === audience || f.audience === "all");
+
+  function destFor(item: (typeof features)[number]): string {
+    if (role === "doctor") return item.doctor;
+    if (role === "customer") return item.customer;
+    return item.guest;
+  }
+
+  const authActions =
+    role === "doctor"
+      ? [
+          { label: "Doctor Dashboard", href: "/doctor-dashboard" },
+          { label: "Logout", href: "/logout?role=doctor" },
+        ]
+      : role === "customer"
+        ? [
+            { label: "Customer Dashboard", href: "/customer-dashboard" },
+            { label: "Logout", href: "/logout?role=customer" },
+          ]
+        : [
+            { label: "Customer Login", href: "/login" },
+            { label: "Doctor Login", href: "/doctor/login" },
+          ];
+
+  const heroActions =
+    role === "doctor"
+      ? [{ label: "Go to Doctor Dashboard", href: "/doctor-dashboard" }]
+      : role === "customer"
+        ? [{ label: "Go to Customer Dashboard", href: "/customer-dashboard" }]
+        : [
+            { label: "Create Customer Account", href: "/register" },
+            { label: "Register as Doctor", href: "/doctor/register" },
+          ];
+
+  async function handleContactSubmit(e: any) {
+    e.preventDefault();
+    setContactError(false);
+    setContactStatus("");
+    setContactSending(true);
+    try {
+      const res = await fetch("/api/contact/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(contact),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.detail || "Could not send your message. Please try again.");
+      setContact({ name: "", email: "", phone: "", message: "" });
+      setContactStatus(data?.detail || "Message received. We will get back to you soon.");
+    } catch (err: any) {
+      setContactError(true);
+      setContactStatus(err?.message || "Could not send your message. Please try again.");
+    } finally {
+      setContactSending(false);
+    }
+  }
+
+  function handleContactChange(e: any) {
+    const { name, value } = e.target;
+    setContact((s) => ({ ...s, [name]: value }));
+  }
+
   return (
     <div className="home-root">
+      <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="home-topbar">
-        <h1></h1>
+        <h1 className="home-brand-h1">
+          <Link href="/home" className="home-brand" aria-label="Veterinary Management System — home">
+            <img src={vmsLogo.src} alt="" className="home-logo" width={40} height={40} />
+            <span>Veterinary Management System🐾</span>
+          </Link>
+        </h1>
         <button
           type="button"
           className="home-menu-btn"
           aria-label="Toggle home menu"
+          aria-expanded={mobileNavOpen}
+          aria-controls="home-actions"
           onClick={() => setMobileNavOpen((v) => !v)}
         >
           {"\u2630"}
         </button>
-        <div className={`home-actions ${mobileNavOpen ? "open" : ""}`}>
-          <Link href="/login" className="home-btn">Customer Login</Link>
-          <Link href="/doctor/login" className="home-btn">Doctor Login</Link>
+        <div id="home-actions" className={`home-actions ${mobileNavOpen ? "open" : ""}`}>
+          {authActions.map((a) => (
+            <Link key={a.label} href={a.href} className="home-btn" onClick={() => setMobileNavOpen(false)}>{a.label}</Link>
+          ))}
         </div>
       </header>
 
-      <main className="home-main">
-        <section className="home-panel hero">
+      <main className="home-main" id="main-content" tabIndex={-1}>
+        <section className="home-panel hero reveal">
           <h2>Welcome to Veterinary Management System🐾</h2>
           <p className="page-desc">
             Manage pets, appointments, treatments, and medical records in one
             secure and easy platform for doctors and customers.
           </p>
+          <div className="hero-actions">
+            {heroActions.map((a) => (
+              <Link key={a.label} href={a.href} className="home-btn">{a.label}</Link>
+            ))}
+          </div>
+          <div className="stats-strip" aria-label="Clinic statistics">
+            <div className="stat-item">
+              <span className="stat-value">{stats ? stats.patients : "—"}</span>
+              <span className="stat-label">Pets Registered</span>
+            </div>
+            <div className="stat-item">
+              <span className="stat-value">{stats ? stats.clients : "—"}</span>
+              <span className="stat-label">Happy Clients</span>
+            </div>
+            <div className="stat-item">
+              <span className="stat-value">{stats ? stats.appointments : "—"}</span>
+              <span className="stat-label">Appointments</span>
+            </div>
+          </div>
         </section>
 
-        <section className="home-panel">
+        <section className="home-panel reveal">
           <h3>Features 🐾</h3>
+          <div className="feature-tabs" role="group" aria-label="Filter features by audience">
+            {([
+              ["all", "All Features"],
+              ["doctor", "For Doctors"],
+              ["customer", "For Customers"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`home-tab ${audience === value ? "active" : ""}`}
+                aria-pressed={audience === value}
+                onClick={() => setAudience(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="feature-grid">
-            {features.map((item) => (
-              <Link key={item.title} href="/login" className="feature-card">
-                <img src={item.image} alt={item.title} className="feature-card-image" loading="lazy" />
+            {filteredFeatures.map((item) => (
+              <Link key={item.title} href={destFor(item)} className="feature-card reveal">
+                <img src={item.image} alt={item.alt} className="feature-card-image" loading="lazy" />
                 <h4>{item.title}</h4>
                 <p>{item.description}</p>
               </Link>
@@ -92,7 +308,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="home-panel split premium">
+        <section className="home-panel split premium reveal">
           <div className="premium-card">
             <h3>Why Choose Us 🐾</h3>
             <div className="trust-grid">
@@ -114,26 +330,80 @@ export default function Home() {
               </article>
             </div>
           </div>
-          <div className="premium-card contact-card">
+          <div className="premium-card contact-card" id="contact">
             <h3>Contact Us 🐾</h3>
-            <p className="contact-line"><strong>Email</strong> infaanhameed@gmail.com</p>
-            <p className="contact-line"><strong>Phone</strong> +255 711 252 758</p>
-            <p className="contact-line"><strong>Address</strong> Morrocco Street, Fuoni, Zanzibar</p>
+            <a className="contact-line" href="mailto:infaanhameed@gmail.com"><strong>Email</strong> infaanhameed@gmail.com</a>
+            <a className="contact-line" href="tel:+255711252758"><strong>Phone</strong> +255 711 252 758</a>
+            <a className="contact-line" href="https://www.google.com/maps/search/?api=1&query=Morrocco+Street%2C+Fuoni%2C+Zanzibar" target="_blank" rel="noreferrer"><strong>Address</strong> Morrocco Street, Fuoni, Zanzibar</a>
+            <p className="contact-line"><strong>Opening Hours</strong> Mon – Sat: 8:00 AM – 6:00 PM · Sunday: Emergency only</p>
+            <p className="contact-line"><strong>Emergency</strong> Call or WhatsApp us any time for urgent pet care</p>
+            <a className="whatsapp-btn" href="https://wa.me/255711252758" target="_blank" rel="noreferrer" aria-label="Chat with us on WhatsApp">💬 Chat on WhatsApp</a>
+            <form className="contact-form" onSubmit={handleContactSubmit} aria-label="Send us a message">
+              <label>
+                Your Name
+                <input name="name" value={contact.name} onChange={handleContactChange} required autoComplete="name" placeholder="Full name" />
+              </label>
+              <label>
+                Email
+                <input name="email" type="email" value={contact.email} onChange={handleContactChange} required autoComplete="email" placeholder="you@example.com" />
+              </label>
+              <label>
+                Phone (optional)
+                <input name="phone" type="tel" value={contact.phone} onChange={handleContactChange} autoComplete="tel" placeholder="+255 ..." />
+              </label>
+              <label>
+                Message
+                <textarea name="message" value={contact.message} onChange={handleContactChange} required rows={3} placeholder="How can we help your pet?" />
+              </label>
+              <button type="submit" className="contact-submit" disabled={contactSending}>
+                {contactSending ? "Sending..." : "Send Message"}
+              </button>
+              {contactStatus && (
+                <p className={`contact-status ${contactError ? "error" : "success"}`} role="status" aria-live="polite">
+                  {contactStatus}
+                </p>
+              )}
+            </form>
           </div>
         </section>
 
-        <section className="home-panel banner">
-          <h3>Already have an account? 🐾</h3>
+        <section className="home-panel banner reveal">
+          <h3>New here? Create your account 🐾</h3>
           <div className="banner-actions">
-            <Link href="/login" className="home-btn black">Customer Login</Link>
-            <Link href="/doctor/login" className="home-btn black">Doctor Login</Link>
+            <Link href="/register" className="home-btn black">Create Customer Account</Link>
+            <Link href="/doctor/register" className="home-btn black">Register as Doctor</Link>
+          </div>
+          <h3 style={{ marginTop: 18 }}>Already have an account? 🐾</h3>
+          <div className="banner-actions">
+            {authActions.map((a) => (
+              <Link key={a.label} href={a.href} className="home-btn black">{a.label}</Link>
+            ))}
           </div>
         </section>
       </main>
 
       <footer className="home-footer">
-        <p>(c) 2026 Veterinary Management System</p>
+        <nav className="footer-links" aria-label="Footer">
+          <Link href="/home">Home</Link>
+          <Link href="/login">Customer Login</Link>
+          <Link href="/doctor/login">Doctor Login</Link>
+          <Link href="/register">Customer Register</Link>
+          <Link href="/doctor/register">Doctor Register</Link>
+          <a href="#contact">Contact Us</a>
+        </nav>
+        <p>(c) {new Date().getFullYear()} Veterinary Management System</p>
       </footer>
+
+      {showTop && (
+        <button
+          type="button"
+          className="back-to-top"
+          aria-label="Back to top"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        >
+          ↑
+        </button>
+      )}
 
       <style>{`
         .home-root {
@@ -155,6 +425,9 @@ export default function Home() {
           background: rgba(255, 255, 255, 0.74);
           backdrop-filter: blur(10px);
           box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+          position: sticky;
+          top: 0;
+          z-index: 1000;
         }
         .home-topbar h1 { margin: 0; font-size: 22px; }
         .home-actions {
@@ -338,6 +611,171 @@ export default function Home() {
         }
         .footer-links a:hover { text-decoration: underline; }
         .home-footer p { margin: 10px 0 0; }
+        .skip-link {
+          position: absolute;
+          left: -9999px;
+          top: 0;
+          z-index: 2000;
+          background: #111;
+          color: #fff;
+          padding: 10px 16px;
+          border-radius: 0 0 12px 0;
+          font-weight: 700;
+        }
+        .skip-link:focus { left: 0; }
+        .home-brand-h1 { margin: 0; font-size: 22px; }
+        .home-brand {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          text-decoration: none;
+          color: inherit;
+          font-weight: 800;
+        }
+        .home-logo {
+          width: 40px;
+          height: 40px;
+          object-fit: cover;
+          border-radius: 10px;
+          border: 1px solid rgba(0,0,0,0.12);
+          background: #fff;
+        }
+        .hero-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 14px;
+        }
+        .stats-strip {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 16px;
+        }
+        .stat-item {
+          flex: 1 1 140px;
+          background: rgba(255,255,255,0.72);
+          border: 1px solid rgba(0,0,0,0.08);
+          border-radius: 14px;
+          padding: 12px;
+          text-align: center;
+        }
+        .stat-value { display: block; font-size: 24px; font-weight: 800; }
+        .stat-label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: 0.75; margin-top: 4px; }
+        .feature-tabs {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-bottom: 14px;
+        }
+        .home-tab {
+          border: 1px solid rgba(0,0,0,0.18);
+          background: rgba(255,255,255,0.6);
+          color: #111;
+          border-radius: 999px;
+          padding: 8px 14px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: transform .16s ease, background .16s ease, color .16s ease;
+        }
+        .home-tab:hover { transform: translateY(-2px); }
+        .home-tab.active { background: rgba(0,0,0,0.9); color: #fff; }
+        a.contact-line { text-decoration: none; color: inherit; display: block; }
+        a.contact-line:hover { background: rgba(255,255,255,0.16); }
+        .whatsapp-btn {
+          display: inline-block;
+          text-decoration: none;
+          background: #1faa55;
+          color: #fff;
+          border-radius: 999px;
+          padding: 10px 18px;
+          font-weight: 700;
+          margin-bottom: 14px;
+          transition: transform .16s ease, background .16s ease;
+        }
+        .whatsapp-btn:hover { transform: translateY(-2px); background: #178a45; }
+        .contact-form { display: grid; gap: 10px; margin-top: 6px; }
+        .contact-form label {
+          display: grid;
+          gap: 6px;
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: .8px;
+          opacity: 0.95;
+        }
+        .contact-form input,
+        .contact-form textarea {
+          background: rgba(255,255,255,0.1);
+          border: 1px solid rgba(255,255,255,0.25);
+          border-radius: 12px;
+          color: #fff;
+          padding: 10px 12px;
+          font: inherit;
+          font-size: 15px;
+          text-transform: none;
+          letter-spacing: normal;
+        }
+        .contact-form input::placeholder,
+        .contact-form textarea::placeholder { color: rgba(255,255,255,0.55); }
+        .contact-submit {
+          border: none;
+          border-radius: 999px;
+          background: rgba(255,255,255,0.92);
+          color: #111;
+          padding: 10px 18px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: transform .16s ease, background .16s ease;
+        }
+        .contact-submit:hover:not(:disabled) { transform: translateY(-2px); }
+        .contact-submit:disabled { opacity: 0.6; cursor: default; }
+        .contact-status { margin: 0; font-size: 14px; font-weight: 700; }
+        .contact-status.success { color: #7ee2a8; }
+        .contact-status.error { color: #ff9a94; }
+        .back-to-top {
+          position: fixed;
+          right: 18px;
+          bottom: 18px;
+          z-index: 1000;
+          width: 46px;
+          height: 46px;
+          border-radius: 999px;
+          border: 1px solid rgba(255,255,255,0.4);
+          background: rgba(0,0,0,0.9);
+          color: #fff;
+          font-size: 22px;
+          font-weight: 800;
+          cursor: pointer;
+          box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+          transition: transform .16s ease, background .16s ease;
+        }
+        .back-to-top:hover { transform: translateY(-2px); background: rgba(0,0,0,0.78); }
+        .reveal-enabled .reveal {
+          opacity: 0;
+          transform: translateY(14px);
+          transition: opacity .5s ease, transform .5s ease;
+        }
+        .reveal-enabled .reveal.in-view { opacity: 1; transform: none; }
+        @media (prefers-reduced-motion: reduce) {
+          .reveal-enabled .reveal { opacity: 1; transform: none; transition: none; }
+          .feature-card, .home-btn, .home-tab, .whatsapp-btn, .contact-submit, .back-to-top { transition: none; }
+        }
+        .skip-link:focus-visible,
+        .home-brand:focus-visible,
+        .home-btn:focus-visible,
+        .home-tab:focus-visible,
+        .feature-card:focus-visible,
+        a.contact-line:focus-visible,
+        .whatsapp-btn:focus-visible,
+        .contact-submit:focus-visible,
+        .back-to-top:focus-visible,
+        .footer-links a:focus-visible,
+        .contact-form input:focus-visible,
+        .contact-form textarea:focus-visible {
+          outline: 3px solid #0b5cff;
+          outline-offset: 2px;
+        }
         @media (max-width: 768px) {
           .home-topbar h1 {
             width: 100%;
