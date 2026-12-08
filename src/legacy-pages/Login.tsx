@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import API, { setTokens } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { setRole } from "@/utils/auth";
@@ -60,13 +61,15 @@ export default function CustomerLogin() {
 
   return (
     <div
+      className="login-page"
       style={{
         fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif',
         minHeight: "100vh",
+        position: "relative",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-        padding: "40px 16px",
+        padding: "48px 16px 24px",
         backgroundImage:
           "url('https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg')",
         backgroundSize: "cover",
@@ -78,23 +81,44 @@ export default function CustomerLogin() {
         boxSizing: "border-box"
       }}
     >
+      <Link
+        href="/home"
+        style={{
+          position: "absolute",
+          top: "16px",
+          left: "16px",
+          zIndex: 1,
+          color: "#111",
+          fontWeight: 700,
+          textDecoration: "underline",
+          background: "rgba(255,255,255,0.72)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          padding: "6px 12px",
+          borderRadius: "999px"
+        }}
+      >
+        {"< Home"}
+      </Link>
       <div
+        className="login-card"
         style={{
           background: "rgba(255,255,255,0.72)",
           backdropFilter: "blur(12px) saturate(120%)",
           WebkitBackdropFilter: "blur(12px) saturate(120%)",
           boxShadow: "0 18px 40px rgba(0,0,0,0.18)",
-          borderRadius: "18px",
-          padding: "40px 30px",
-          maxWidth: "400px",
+          borderRadius: "16px",
+          padding: "28px 22px",
+          maxWidth: "340px",
           width: "100%",
+          boxSizing: "border-box",
           textAlign: "center",
         }}
       >
-        <h1 style={{ margin: "0 0 16px", fontSize: "28px" }}>
+        <h1 className="login-title" style={{ margin: "0 0 10px", fontSize: "22px" }}>
           Veterinary Management System Customer Login🐾
         </h1>
-        <p style={{ margin: "0 0 24px", color: "#222" }}>
+        <p className="login-sub" style={{ margin: "0 0 16px", color: "#222", fontSize: "14px" }}>
           Enter your credentials to access your client portal
         </p>
 
@@ -112,16 +136,18 @@ export default function CustomerLogin() {
         )}
 
         <form
+          className="login-form"
           onSubmit={handleSubmit}
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: "14px",
+            gap: "10px",
             textAlign: "left",
           }}
         >
           <label htmlFor="username">Username</label>
           <input
+            className="login-input"
             id="username"
             name="username"
             autoComplete="username"
@@ -129,7 +155,7 @@ export default function CustomerLogin() {
             onChange={handleChange}
             required
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "12px",
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: "16px",
@@ -139,6 +165,7 @@ export default function CustomerLogin() {
 
           <label htmlFor="password">Password</label>
           <input
+            className="login-input"
             id="password"
             type="password"
             name="password"
@@ -147,7 +174,7 @@ export default function CustomerLogin() {
             onChange={handleChange}
             required
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "12px",
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: "16px",
@@ -156,10 +183,11 @@ export default function CustomerLogin() {
           />
 
           <button
+            className="login-submit"
             type="submit"
             disabled={loading}
             style={{
-              padding: "10px 18px",
+              padding: "8px 16px",
               borderRadius: "999px",
               border: "none",
               background: "rgba(255,255,255,0.42)",
@@ -187,7 +215,7 @@ export default function CustomerLogin() {
           </button>
         </form>
 
-        <p style={{ marginTop: "14px", textAlign: "center" }}>
+        <p className="login-foot" style={{ marginTop: "12px", textAlign: "center" }}>
           No account?{" "}
           <span
             onClick={() => router.push("/register")}
@@ -197,6 +225,31 @@ export default function CustomerLogin() {
           </span>
         </p>
       </div>
+      <style>{`
+        /* Phones: make the login card section smaller (the rules below
+           use !important only to override the inline styles above). */
+        @media (max-width: 480px) {
+          .login-page { padding: 48px 12px 20px !important; }
+          .login-card {
+            max-width: 300px !important;
+            padding: 20px 16px !important;
+            border-radius: 14px !important;
+          }
+          .login-title {
+            font-size: 19px !important;
+            line-height: 1.25 !important;
+            margin: 0 0 8px !important;
+          }
+          .login-sub {
+            font-size: 13px !important;
+            margin: 0 0 12px !important;
+          }
+          .login-form { gap: 8px !important; font-size: 14px !important; }
+          .login-input { padding: 7px 9px !important; border-radius: 10px !important; }
+          .login-submit { padding: 7px 14px !important; }
+          .login-foot { margin-top: 10px !important; font-size: 14px !important; }
+        }
+      `}</style>
     </div>
   );
 }
