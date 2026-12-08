@@ -89,12 +89,15 @@ export default function CustomerRegister() {
       </Link>
       <div
         style={{
-          background: "rgba(255,255,255,0.72)",
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          boxShadow: "0 18px 40px rgba(0,0,0,0.18)",
-          borderRadius: "16px",
-          padding: "28px 22px",
+          /* Dark card matching the Contact Us card on /home/contact */
+          background: "linear-gradient(165deg, rgba(18,18,18,0.9), rgba(44,44,44,0.82))",
+          color: "#fff",
+          border: "1px solid rgba(255,255,255,0.2)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+          boxShadow: "0 14px 34px rgba(0,0,0,0.14)",
+          borderRadius: "18px",
+          padding: "18px",
           maxWidth: "340px",
           width: "100%",
           boxSizing: "border-box",
@@ -104,14 +107,14 @@ export default function CustomerRegister() {
         <h1 style={{ margin: "0 0 10px", fontSize: "22px" }}>
           Customer Registration🐾
         </h1>
-        <p style={{ margin: "0 0 16px", color: "#222", fontSize: "14px" }}>
+        <p style={{ margin: "0 0 16px", color: "rgba(255,255,255,0.85)", fontSize: "14px" }}>
           Create a new account to access your client dashboard
         </p>
 
         {error && (
           <div
             style={{
-              color: "red",
+              color: "#ff9a94",
               marginBottom: "10px",
               textAlign: "center",
               fontWeight: 600
@@ -122,6 +125,7 @@ export default function CustomerRegister() {
         )}
 
         <form
+          className="reg-form"
           onSubmit={handleSubmit}
           style={{ display: "flex", flexDirection: "column", gap: "10px", textAlign: "left" }}
         >
@@ -135,8 +139,10 @@ export default function CustomerRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: "12px",
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: "16px",
               outline: "none"
             }}
@@ -152,8 +158,10 @@ export default function CustomerRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: "12px",
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: "16px",
               outline: "none"
             }}
@@ -170,8 +178,10 @@ export default function CustomerRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: "12px",
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: "16px",
               outline: "none"
             }}
@@ -188,8 +198,10 @@ export default function CustomerRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: "12px",
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: "16px",
               outline: "none"
             }}
@@ -202,23 +214,23 @@ export default function CustomerRegister() {
               padding: "8px 16px",
               borderRadius: "999px",
               border: "none",
-              background: loading ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.85)",
-              color: "#fff",
+              background: loading ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.92)",
+              color: "#111",
               fontWeight: 700,
               cursor: loading ? "default" : "pointer",
               transition: "transform .15s ease, background .15s ease, color .15s ease"
             }}
             onMouseOver={(e) => {
               if (!loading) {
-                (e.target as HTMLElement).style.background = "rgba(255,255,255,0.42)";
+                (e.target as HTMLElement).style.background = "rgba(255,255,255,0.92)";
                 (e.target as HTMLElement).style.color = "#111";
                 (e.target as HTMLElement).style.transform = "translateY(-3px)";
               }
             }}
             onMouseOut={(e) => {
               if (!loading) {
-                (e.target as HTMLElement).style.background = "rgba(0,0,0,0.85)";
-                (e.target as HTMLElement).style.color = "#fff";
+                (e.target as HTMLElement).style.background = "rgba(255,255,255,0.92)";
+                (e.target as HTMLElement).style.color = "#111";
                 (e.target as HTMLElement).style.transform = "translateY(0)";
               }
             }}
@@ -231,12 +243,26 @@ export default function CustomerRegister() {
           Already have an account?{" "}
           <span
             onClick={() => router.push("/login")}
-            style={{ color: "#0b5cff", cursor: "pointer", textDecoration: "underline" }}
+            style={{ color: "#fff", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}
           >
             Login
           </span>
         </p>
       </div>
+      <style>{`
+        /* Label + focus styling matching the Contact Us form */
+        .reg-form label {
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: .8px;
+        }
+        .reg-form input:focus-visible,
+        .reg-form button:focus-visible {
+          outline: 3px solid #0b5cff;
+          outline-offset: 2px;
+        }
+      `}</style>
     </div>
   );
 }

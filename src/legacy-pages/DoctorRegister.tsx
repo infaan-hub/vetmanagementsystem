@@ -88,12 +88,15 @@ export default function DoctorRegister() {
       <div
         className="dr-card"
         style={{
-          background: "rgba(255,255,255,0.84)",
-          backdropFilter: "blur(10px)",
-          WebkitBackdropFilter: "blur(10px)",
-          boxShadow: "0 18px 40px rgba(0,0,0,0.18)",
-          borderRadius: "16px",
-          padding: "28px 22px",
+          /* Dark card matching the Contact Us card on /home/contact */
+          background: "linear-gradient(165deg, rgba(18,18,18,0.9), rgba(44,44,44,0.82))",
+          color: "#fff",
+          border: "1px solid rgba(255,255,255,0.2)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+          boxShadow: "0 14px 34px rgba(0,0,0,0.14)",
+          borderRadius: "18px",
+          padding: "18px",
           maxWidth: "360px",
           width: "100%",
           boxSizing: "border-box",
@@ -103,14 +106,14 @@ export default function DoctorRegister() {
         <h1 className="dr-title" style={{ margin: "0 0 10px", fontSize: "22px" }}>
           Doctor Registration🩺🐾
         </h1>
-        <p className="dr-sub" style={{ margin: "0 0 16px", color: "#222", fontSize: "14px" }}>
+        <p className="dr-sub" style={{ margin: "0 0 16px", color: "rgba(255,255,255,0.85)", fontSize: "14px" }}>
           Fill in your details to create a doctor account
         </p>
 
         {error && (
           <div
             style={{
-              color: "crimson",
+              color: "#ff9a94",
               fontWeight: 700,
               marginBottom: "12px",
               textAlign: "center",
@@ -139,8 +142,10 @@ export default function DoctorRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -155,8 +160,10 @@ export default function DoctorRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -171,8 +178,10 @@ export default function DoctorRegister() {
             required
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -185,8 +194,10 @@ export default function DoctorRegister() {
             onChange={handleChange}
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -199,8 +210,10 @@ export default function DoctorRegister() {
             onChange={handleChange}
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -212,8 +225,10 @@ export default function DoctorRegister() {
             onChange={handleChange}
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -226,8 +241,10 @@ export default function DoctorRegister() {
             onChange={handleChange}
             style={{
               padding: "8px 10px",
+              background: "rgba(255,255,255,0.1)",
               borderRadius: 12,
-              border: "1px solid rgba(0,0,0,0.12)",
+              border: "1px solid rgba(255,255,255,0.25)",
+              color: "#fff",
               fontSize: 16,
               outline: "none",
             }}
@@ -240,8 +257,8 @@ export default function DoctorRegister() {
               padding: "8px 16px",
               borderRadius: 999,
               border: "none",
-              background: loading ? "rgba(0,0,0,0.2)" : "rgba(11,92,255,0.95)",
-              color: "#fff",
+              background: loading ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.92)",
+              color: "#111",
               fontWeight: 700,
               cursor: loading ? "default" : "pointer",
               transition:
@@ -249,15 +266,15 @@ export default function DoctorRegister() {
             }}
             onMouseOver={(e) => {
               if (!loading) {
-                (e.target as HTMLElement).style.background = "rgba(0,0,0,0.85)";
-                (e.target as HTMLElement).style.color = "#fff";
+                (e.target as HTMLElement).style.background = "rgba(255,255,255,0.92)";
+                (e.target as HTMLElement).style.color = "#111";
                 (e.target as HTMLElement).style.transform = "translateY(-3px)";
               }
             }}
             onMouseOut={(e) => {
               if (!loading) {
-                (e.target as HTMLElement).style.background = "rgba(11,92,255,0.95)";
-                (e.target as HTMLElement).style.color = "#fff";
+                (e.target as HTMLElement).style.background = "rgba(255,255,255,0.92)";
+                (e.target as HTMLElement).style.color = "#111";
                 (e.target as HTMLElement).style.transform = "translateY(0)";
               }
             }}
@@ -267,13 +284,20 @@ export default function DoctorRegister() {
         </form>
       </div>
       <style>{`
+        /* Placeholder + focus styling matching the Contact Us form */
+        .dr-form input::placeholder { color: rgba(255,255,255,0.55); }
+        .dr-form input:focus-visible,
+        .dr-form button:focus-visible {
+          outline: 3px solid #0b5cff;
+          outline-offset: 2px;
+        }
         /* Phones: make the doctor registration card section smaller
            (!important only to override the inline styles above). */
         @media (max-width: 480px) {
           .dr-page { padding: 48px 12px 20px !important; }
           .dr-card {
             max-width: 300px !important;
-            padding: 20px 16px !important;
+            padding: 16px 14px !important;
             border-radius: 14px !important;
           }
           .dr-title {

@@ -42,8 +42,9 @@ export default function DoctorLogin() {
     <div className="login-root">
       <style>{`
 :root{
-  --card-bg: rgba(255,255,255,0.72);
-  --card-shadow: 0 18px 40px rgba(0,0,0,0.18);
+  /* Dark card matching the Contact Us card on /home/contact */
+  --card-bg: linear-gradient(165deg, rgba(18,18,18,0.9), rgba(44,44,44,0.82));
+  --card-shadow: 0 14px 34px rgba(0,0,0,0.14);
 }
 
 html, body { height: 100%; margin: 0; }
@@ -86,30 +87,32 @@ body {
 
 .card {
   width: min(92vw, 340px);
-  padding: 28px 22px;
-  border-radius: 16px;
+  padding: 18px;
+  border-radius: 18px;
   background: var(--card-bg);
-  backdrop-filter: blur(10px) saturate(120%);
-  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid rgba(255,255,255,0.2);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--card-shadow);
   text-align: center;
-  color: #111;
+  color: #fff;
 }
 
 h1 { margin: 0 0 10px; font-size: 22px; }
 form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
-label { font-weight: 600; }
-input { padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.12); font-size: 14px; }
-button { padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.12); background: rgba(255,255,255,0.42); font-weight: 700; cursor: pointer; transition: transform .18s ease, background .18s ease, color .18s ease; }
-button:hover { transform: translateY(-3px); background: rgba(0,0,0,0.85); color: #fff; }
+label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
+input { padding: 8px 10px; background: rgba(255,255,255,0.1); border-radius: 12px; border: 1px solid rgba(255,255,255,0.25); color: #fff; font-size: 14px; }
+input:focus-visible, button:focus-visible { outline: 3px solid #0b5cff; outline-offset: 2px; }
+button { padding: 8px 16px; border-radius: 999px; border: none; background: rgba(255,255,255,0.92); color: #111; font-weight: 700; cursor: pointer; transition: transform .18s ease, background .18s ease, color .18s ease; }
+button:hover { transform: translateY(-3px); background: rgba(255,255,255,0.92); color: #111; }
 button:disabled { opacity: .75; cursor: default; transform: none; }
-p.error { color: red; margin: 0 0 10px; font-weight: 600; }
+p.error { color: #ff9a94; margin: 0 0 10px; font-weight: 600; }
 .switch-login { text-align: center; margin-top: 12px; }
-.switch-login a { color: #333; text-decoration: underline; font-weight: 600; }
+.switch-login a { color: #fff; text-decoration: underline; font-weight: 700; }
 
 /* Phones: make the doctor login card section smaller. */
 @media (max-width: 480px) {
-  .login-root .card { width: min(92vw, 300px); padding: 20px 16px; border-radius: 14px; }
+  .login-root .card { width: min(92vw, 300px); padding: 16px 14px; border-radius: 14px; }
   .login-root h1 { font-size: 19px; line-height: 1.25; margin: 0 0 8px; }
   .login-root form { gap: 8px; font-size: 14px; }
   .login-root input { padding: 7px 9px; border-radius: 10px; }
