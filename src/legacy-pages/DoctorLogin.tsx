@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import API from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { setRole } from "@/utils/auth";
@@ -58,18 +59,35 @@ body {
 }
 
 .login-root{
+  position: relative;
   min-height:100vh;
   width:100%;
   display:flex;
   align-items:center;
   justify-content:center;
-  padding:12px;
+  padding:48px 12px 24px;
+  box-sizing: border-box;
+}
+
+.home-link {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1;
+  color: #111;
+  font-weight: 700;
+  text-decoration: underline;
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 6px 12px;
+  border-radius: 999px;
 }
 
 .card {
-  width: min(92vw, 400px);
-  padding: 36px 34px;
-  border-radius: 18px;
+  width: min(92vw, 340px);
+  padding: 28px 22px;
+  border-radius: 16px;
   background: var(--card-bg);
   backdrop-filter: blur(10px) saturate(120%);
   -webkit-backdrop-filter: blur(10px) saturate(120%);
@@ -78,19 +96,29 @@ body {
   color: #111;
 }
 
-h1 { margin: 0 0 16px; font-size: 24px; }
-form { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+h1 { margin: 0 0 10px; font-size: 22px; }
+form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
 label { font-weight: 600; }
-input { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.12); font-size: 14px; }
-button { padding: 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.12); background: rgba(255,255,255,0.42); font-weight: 700; cursor: pointer; transition: transform .18s ease, background .18s ease, color .18s ease; }
+input { padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.12); font-size: 14px; }
+button { padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.12); background: rgba(255,255,255,0.42); font-weight: 700; cursor: pointer; transition: transform .18s ease, background .18s ease, color .18s ease; }
 button:hover { transform: translateY(-3px); background: rgba(0,0,0,0.85); color: #fff; }
 button:disabled { opacity: .75; cursor: default; transform: none; }
 p.error { color: red; margin: 0 0 10px; font-weight: 600; }
 .switch-login { text-align: center; margin-top: 12px; }
 .switch-login a { color: #333; text-decoration: underline; font-weight: 600; }
 
-@media (max-width: 420px) { .card { padding: 24px; border-radius: 14px; } }
+/* Phones: make the doctor login card section smaller. */
+@media (max-width: 480px) {
+  .login-root .card { width: min(92vw, 300px); padding: 20px 16px; border-radius: 14px; }
+  .login-root h1 { font-size: 19px; line-height: 1.25; margin: 0 0 8px; }
+  .login-root form { gap: 8px; font-size: 14px; }
+  .login-root input { padding: 7px 9px; border-radius: 10px; }
+  .login-root button { padding: 7px 14px; }
+  .login-root .switch-login { margin-top: 10px; font-size: 14px; }
+}
       `}</style>
+
+      <Link href="/home" className="home-link">{"< Home"}</Link>
 
       <div className="card">
         <h1>Veterinary Management System Doctor🩺🐾 Login</h1>

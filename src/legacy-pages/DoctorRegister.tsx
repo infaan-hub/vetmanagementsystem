@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import API from "@/lib/api";
 import { useRouter } from "next/navigation";
 
@@ -45,13 +46,15 @@ export default function DoctorRegister() {
 
   return (
     <div
+      className="dr-page"
       style={{
         fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif',
         minHeight: "100vh",
+        position: "relative",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-        padding: "40px 16px",
+        padding: "48px 16px 24px",
         backgroundImage:
           "url('https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg')",
         backgroundSize: "cover",
@@ -63,23 +66,44 @@ export default function DoctorRegister() {
         boxSizing: "border-box",
       }}
     >
+      <Link
+        href="/home"
+        style={{
+          position: "absolute",
+          top: "16px",
+          left: "16px",
+          zIndex: 1,
+          color: "#111",
+          fontWeight: 700,
+          textDecoration: "underline",
+          background: "rgba(255,255,255,0.72)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          padding: "6px 12px",
+          borderRadius: "999px"
+        }}
+      >
+        {"< Home"}
+      </Link>
       <div
+        className="dr-card"
         style={{
           background: "rgba(255,255,255,0.84)",
           backdropFilter: "blur(10px)",
           WebkitBackdropFilter: "blur(10px)",
           boxShadow: "0 18px 40px rgba(0,0,0,0.18)",
-          borderRadius: "18px",
-          padding: "40px 30px",
-          maxWidth: "420px",
+          borderRadius: "16px",
+          padding: "28px 22px",
+          maxWidth: "360px",
           width: "100%",
+          boxSizing: "border-box",
           textAlign: "center",
         }}
       >
-        <h1 style={{ margin: "0 0 16px", fontSize: "28px" }}>
+        <h1 className="dr-title" style={{ margin: "0 0 10px", fontSize: "22px" }}>
           Doctor Registration🩺🐾
         </h1>
-        <p style={{ margin: "0 0 24px", color: "#222" }}>
+        <p className="dr-sub" style={{ margin: "0 0 16px", color: "#222", fontSize: "14px" }}>
           Fill in your details to create a doctor account
         </p>
 
@@ -97,11 +121,12 @@ export default function DoctorRegister() {
         )}
 
         <form
+          className="dr-form"
           onSubmit={handleSubmit}
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: "12px",
+            gap: "10px",
             textAlign: "left",
           }}
         >
@@ -113,7 +138,7 @@ export default function DoctorRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -129,7 +154,7 @@ export default function DoctorRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -145,7 +170,7 @@ export default function DoctorRegister() {
             onChange={handleChange}
             required
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -159,7 +184,7 @@ export default function DoctorRegister() {
             value={form.first_name}
             onChange={handleChange}
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -173,7 +198,7 @@ export default function DoctorRegister() {
             value={form.last_name}
             onChange={handleChange}
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -186,7 +211,7 @@ export default function DoctorRegister() {
             value={form.specialization}
             onChange={handleChange}
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -200,7 +225,7 @@ export default function DoctorRegister() {
             value={form.phone}
             onChange={handleChange}
             style={{
-              padding: 10,
+              padding: "8px 10px",
               borderRadius: 12,
               border: "1px solid rgba(0,0,0,0.12)",
               fontSize: 16,
@@ -212,7 +237,7 @@ export default function DoctorRegister() {
             type="submit"
             disabled={loading}
             style={{
-              padding: "10px 18px",
+              padding: "8px 16px",
               borderRadius: 999,
               border: "none",
               background: loading ? "rgba(0,0,0,0.2)" : "rgba(11,92,255,0.95)",
@@ -241,6 +266,30 @@ export default function DoctorRegister() {
           </button>
         </form>
       </div>
+      <style>{`
+        /* Phones: make the doctor registration card section smaller
+           (!important only to override the inline styles above). */
+        @media (max-width: 480px) {
+          .dr-page { padding: 48px 12px 20px !important; }
+          .dr-card {
+            max-width: 300px !important;
+            padding: 20px 16px !important;
+            border-radius: 14px !important;
+          }
+          .dr-title {
+            font-size: 19px !important;
+            line-height: 1.25 !important;
+            margin: 0 0 8px !important;
+          }
+          .dr-sub {
+            font-size: 13px !important;
+            margin: 0 0 12px !important;
+          }
+          .dr-form { gap: 8px !important; }
+          .dr-form input { padding: 7px 9px !important; border-radius: 10px !important; }
+          .dr-form button { padding: 7px 14px !important; }
+        }
+      `}</style>
     </div>
   );
 }
