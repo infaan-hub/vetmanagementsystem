@@ -623,22 +623,6 @@ export default function Home() {
           gap: 8px;
           margin-top: 14px;
         }
-        .stats-strip {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          margin-top: 16px;
-        }
-        .stat-item {
-          flex: 1 1 140px;
-          background: rgba(255,255,255,0.72);
-          border: 1px solid rgba(0,0,0,0.08);
-          border-radius: 14px;
-          padding: 12px;
-          text-align: center;
-        }
-        .stat-value { display: block; font-size: 24px; font-weight: 800; }
-        .stat-label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: 0.75; margin-top: 4px; }
         .feature-tabs {
           display: flex;
           flex-wrap: wrap;
