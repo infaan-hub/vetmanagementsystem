@@ -691,6 +691,8 @@ async function treatmentFields(body: ParsedBody, existing?: any): Promise<any> {
 // Generic resource handlers
 // ---------------------------------------------------------------------------
 function writeAllowed(mode: Mode, user: User): boolean {
+  // Superusers (admins) may write through every resource mode.
+  if (user.isSuperuser) return true;
   switch (mode) {
     case "doctorFull":
     case "receipts":

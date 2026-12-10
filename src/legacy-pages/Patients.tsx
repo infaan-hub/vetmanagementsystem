@@ -429,7 +429,6 @@ export default function Patients() {
       <p className="page-desc">Complete patient profiles, photos, and care details in one place.</p>
       {showRegisterForm && (
       <form onSubmit={handleSubmit}>
-        <h2 style={{ gridColumn: "1 / -1", margin: "0 0 4px", fontSize: 20 }}>Patients</h2>
         <label htmlFor="patient-name">Name</label>
         <input
           id="patient-name"
@@ -549,6 +548,21 @@ export default function Patients() {
       </form>
       )}
       <p className="status-msg">{status}</p>
+      <section
+        style={{
+          background: "rgba(255,255,255,.72)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          borderRadius: 18,
+          padding: 18,
+          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          marginTop: 14,
+        }}
+      >
+        <h2 style={{ margin: "0 0 12px", fontSize: 20 }}>Patients 🐾</h2>
+        {patients.length === 0 ? (
+          <p style={{ margin: 0, color: "#555" }}>No patients yet.</p>
+        ) : null}
       <div className="crud-list">
         {patients.map((p) => (
           <div key={p.id} className="crud-record-card">
@@ -564,6 +578,7 @@ export default function Patients() {
           </div>
         ))}
       </div>
+      </section>
       </div>
       </main>
       </div>
