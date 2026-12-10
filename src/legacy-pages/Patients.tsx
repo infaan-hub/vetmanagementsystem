@@ -6,6 +6,7 @@ import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import { getRole } from "@/utils/auth";
 
 export default function Patients() {
   const fileRef = useRef<any>(null);
@@ -30,6 +31,10 @@ export default function Patients() {
     photo: null,
   });
 
+  // Doctors use this page read-only: no "current client" scoping, all patients.
+  const role = typeof window !== "undefined" ? getRole() : "customer";
+  const isDoctor = role === "doctor";
+
   useEffect(() => {
     initPage();
   }, []);
@@ -49,12 +54,14 @@ export default function Patients() {
   async function loadPatients(clientOverride = null) {
     try {
       const activeClient = clientOverride || currentClient;
-      const activeClientId = String(
-        activeClient?.id ??
-        activeClient?.client_id ??
-        localStorage.getItem("client_id") ??
-        ""
-      );
+      const activeClientId = isDoctor
+        ? ""
+        : String(
+            activeClient?.id ??
+            activeClient?.client_id ??
+            localStorage.getItem("client_id") ??
+            ""
+          );
 
       const res = await API.get("/patients/");
       let list = toList(res.data);
@@ -80,6 +87,11 @@ export default function Patients() {
 
   async function loadCurrentClient() {
     setLoadingClient(true);
+    if (isDoctor) {
+      setCurrentClient(null);
+      setLoadingClient(false);
+      return null;
+    }
     const storedClientId = String(localStorage.getItem("client_id") || "");
     const username = String(localStorage.getItem("username") || "").toLowerCase();
     const email = String(localStorage.getItem("email") || "").toLowerCase();
@@ -346,15 +358,33 @@ export default function Patients() {
       <div className="crud-shell">
       <aside className="crud-sidebar">
         <SidebarBrand />
-        <h2>VMS Customer Panel</h2>
-        <nav className="crud-nav" aria-label="Customer panel">
-          <Link href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
-          <Link href="/overview"><NavIcon name="overview" />Overview</Link>
-          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/patients" className="active" aria-current="page"><NavIcon name="patients" />Patients</Link>
-        </nav>
+        <h2>{isDoctor ? "VMS Doctor Panel" : "VMS Customer Panel"}</h2>
+        {isDoctor ? (
+          <nav className="crud-nav" aria-label="Doctor panel">
+            <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+            <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+            <Link href="/patients" className="active" aria-current="page"><NavIcon name="patients" />Patients</Link>
+            <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+            <Link href="/clients"><NavIcon name="clients" />Clients</Link>
+            <Link href="/visits"><NavIcon name="visits" />Visits</Link>
+            <Link href="/treatments"><NavIcon name="treatments" />Treatments</Link>
+            <Link href="/allergies"><NavIcon name="allergies" />Allergies</Link>
+            <Link href="/vitals"><NavIcon name="vitals" />Vitals</Link>
+            <Link href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
+            <Link href="/medications"><NavIcon name="medications" />Medications</Link>
+            <Link href="/documents"><NavIcon name="documents" />Documents</Link>
+            <Link href="/receipts"><NavIcon name="receipts" />Receipts</Link>
+          </nav>
+        ) : (
+          <nav className="crud-nav" aria-label="Customer panel">
+            <Link href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+            <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+            <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+            <Link href="/patients" className="active" aria-current="page"><NavIcon name="patients" />Patients</Link>
+          </nav>
+        )}
         <div className="sidebar-profile">
-          <a className="logout-btn" href="/logout?role=customer">Logout</a>
+          <a className="logout-btn" href={isDoctor ? "/logout?role=doctor" : "/logout?role=customer"}>Logout</a>
         </div>
       </aside>
       <main className="crud-main">

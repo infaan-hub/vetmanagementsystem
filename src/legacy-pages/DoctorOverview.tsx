@@ -12,7 +12,6 @@ export default function DoctorOverview() {
   const [receipts, setReceipts] = useState<any[]>([]);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [activeTab, setActiveTab] = useState("appointments");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -122,14 +121,6 @@ body{
 .nav a{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;margin-bottom:8px;font-weight:600;text-decoration:none;color:#111}
 .nav a:hover,.nav a.active{background:rgba(0,0,0,.85);color:#fff}
 .main{flex:1;display:flex;flex-direction:column;gap:20px}
-.topbar{background:var(--glass-bg);backdrop-filter:blur(14px);box-shadow:var(--glass-shadow);border-radius:18px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;position:relative;z-index:10}
-.topbar h1{margin:0;font-size:22px}
-.profile{position:relative}
-.profile-btn{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.45);border:1px solid rgba(0,0,0,.15);font-weight:600;cursor:pointer}
-.profile-menu{position:absolute;right:0;top:54px;width:240px;background:var(--glass-bg);backdrop-filter:blur(14px);box-shadow:var(--glass-shadow);border-radius:14px;padding:16px;display:none;z-index:9999}
-.profile-menu.show{display:block}
-.profile-menu p{margin:0 0 8px;font-size:14px}
-.profile-menu a{display:block;margin-top:10px;padding:10px;border-radius:10px;background:rgba(0,0,0,.85);color:#fff;text-align:center;text-decoration:none;font-weight:700}
 .content{flex:1;background:var(--glass-bg);backdrop-filter:blur(14px);box-shadow:var(--glass-shadow);border-radius:22px;padding:28px;overflow:auto}
 .overview-section{margin-top:20px}
 .overview-section h2{font-size:20px;font-weight:700;margin-bottom:16px}
@@ -210,31 +201,15 @@ body{
           <Link href="/documents"><NavIcon name="documents" />Documents</Link>
           <Link href="/receipts"><NavIcon name="receipts" />Receipts</Link>
         </nav>
+        <div className="sidebar-profile">
+          <p className="sidebar-profile-name">Dr. {username.replace(/^dr\.?\s*/i, "") || "Doctor"}</p>
+          <p className="sidebar-profile-email">{email}</p>
+          <a className="logout-btn" href="/logout?role=doctor">Logout</a>
+        </div>
       </aside>
 
       <main className="main">
-        <div className="topbar">
-          
-          <p className="page-desc">Key clinical insights and next actions at a glance.</p>
-          <div className="profile">
-            <button className="profile-btn" onClick={() => setMenuOpen((v) => !v)}>
-              👨‍⚕️ {username}
-            </button>
-            <div className={`profile-menu ${menuOpen ? "show" : ""}`}>
-              <p>
-                <strong>Name</strong>
-                <br />
-                {username}
-              </p>
-              <p>
-                <strong>Email</strong>
-                <br />
-                {email}
-              </p>
-              <a href="/logout?role=doctor">Logout</a>
-            </div>
-          </div>
-        </div>
+        <p className="page-desc">Key clinical insights and next actions at a glance.</p>
 
         <section className="content">
           <div className="filters">

@@ -5,6 +5,7 @@ import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import { getRole } from "@/utils/auth";
 
 export default function Appointments() {
   const [clients, setClients] = useState<any[]>([]);
@@ -18,6 +19,9 @@ export default function Appointments() {
     date: "",
     reason: "",
   });
+
+  const role = typeof window !== "undefined" ? getRole() : "customer";
+  const isDoctor = role === "doctor";
 
   useEffect(() => {
     loadClients();
@@ -202,15 +206,33 @@ export default function Appointments() {
 
       <aside className="sidebar">
         <SidebarBrand />
-        <h2>VMS Customer Panel</h2>
-        <nav className="nav" aria-label="Customer panel">
-          <Link href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
-          <Link href="/overview"><NavIcon name="overview" />Overview</Link>
-          <Link href="/appointments" className="active" aria-current="page"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/patients"><NavIcon name="patients" />Patients</Link>
-        </nav>
+        <h2>{isDoctor ? "VMS Doctor Panel" : "VMS Customer Panel"}</h2>
+        {isDoctor ? (
+          <nav className="nav" aria-label="Doctor panel">
+            <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+            <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+            <Link href="/patients"><NavIcon name="patients" />Patients</Link>
+            <Link href="/appointments" className="active" aria-current="page"><NavIcon name="appointments" />Appointments</Link>
+            <Link href="/clients"><NavIcon name="clients" />Clients</Link>
+            <Link href="/visits"><NavIcon name="visits" />Visits</Link>
+            <Link href="/treatments"><NavIcon name="treatments" />Treatments</Link>
+            <Link href="/allergies"><NavIcon name="allergies" />Allergies</Link>
+            <Link href="/vitals"><NavIcon name="vitals" />Vitals</Link>
+            <Link href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
+            <Link href="/medications"><NavIcon name="medications" />Medications</Link>
+            <Link href="/documents"><NavIcon name="documents" />Documents</Link>
+            <Link href="/receipts"><NavIcon name="receipts" />Receipts</Link>
+          </nav>
+        ) : (
+          <nav className="nav" aria-label="Customer panel">
+            <Link href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+            <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+            <Link href="/appointments" className="active" aria-current="page"><NavIcon name="appointments" />Appointments</Link>
+            <Link href="/patients"><NavIcon name="patients" />Patients</Link>
+          </nav>
+        )}
         <div className="sidebar-profile">
-          <a className="logout-btn" href="/logout?role=customer">Logout</a>
+          <a className="logout-btn" href={isDoctor ? "/logout?role=doctor" : "/logout?role=customer"}>Logout</a>
         </div>
       </aside>
 
