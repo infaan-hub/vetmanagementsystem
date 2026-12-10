@@ -99,6 +99,112 @@ function ListSkeleton() {
   );
 }
 
+function formatStat(value: number): string {
+  return Math.round(value).toLocaleString(undefined, { maximumFractionDigits: 0 });
+}
+
+// The heartbeat stat card: pulsing ring + ECG wave + count-up, as on the
+// original dashboard. Speed reacts to the value, but stays in a calm range.
+function HeartbeatStat({
+  label,
+  icon,
+  href,
+  value,
+  sub,
+  loading,
+  error,
+}: {
+  label: string;
+  icon: string;
+  href: string;
+  value: number | null | undefined;
+  sub: string;
+  loading: boolean;
+  error: string;
+}) {
+  const [display, setDisplay] = useState(0);
+  const numericValue = !loading && !error && value !== null && value !== undefined ? value : null;
+
+  useEffect(() => {
+    if (numericValue === null) {
+      setDisplay(0);
+      return;
+    }
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      setDisplay(numericValue);
+      return;
+    }
+    let frame = 0;
+    const duration = 800;
+    const startedAt = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(numericValue * eased);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else setDisplay(numericValue);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [numericValue]);
+
+  // 55-100 BPM mapped logarithmically from the count, so big revenue totals
+  // do not turn the cards into a strobe.
+  const magnitude = numericValue && numericValue > 0 ? numericValue : 1;
+  const bpm = Math.min(
+    100,
+    Math.max(55, (Math.log10(magnitude + 1) / Math.log10(1000)) * 60 + 50)
+  );
+  const beatSpeed = `${60 / bpm}s`;
+
+  const ariaLabel =
+    numericValue !== null
+      ? `${label}: ${formatStat(numericValue)}. ${sub}`
+      : `${label}. ${sub}`;
+
+  return (
+    <Link
+      href={href}
+      className="stat-box"
+      style={{ "--beat-speed": beatSpeed } as React.CSSProperties}
+      aria-label={ariaLabel}
+    >
+      <div className="stat-head">
+        <span className="stat-icon" aria-hidden="true">
+          {icon}
+        </span>
+        <span className="stat-label">{label}</span>
+      </div>
+
+      <div className="heart" aria-hidden="true">
+        <div className="heart-circle">
+          {loading ? (
+            <span className="skeleton skeleton-value" />
+          ) : numericValue !== null ? (
+            <span className="heart-value">{formatStat(display)}</span>
+          ) : (
+            <span className="heart-value">—</span>
+          )}
+        </div>
+      </div>
+
+      <div className="wave" aria-hidden="true">
+        <svg viewBox="0 0 300 40" preserveAspectRatio="none">
+          <path
+            className="ecg"
+            d="M0 20 L30 20 L40 10 L50 30 L60 20 L90 20 L100 10 L110 30 L120 20 L300 20"
+          />
+        </svg>
+      </div>
+
+      <span className="stat-sub">{sub}</span>
+    </Link>
+  );
+}
+
 export default function DoctorDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -198,14 +304,6 @@ export default function DoctorDashboard() {
     window.location.replace("/logout?role=doctor");
   }
 
-  function kpiDisplay(value: number | null | undefined, money = false): React.ReactNode {
-    if (loading) return <span className="skeleton skeleton-value" aria-hidden="true" />;
-    if (error || value === undefined || value === null) return "—";
-    return money
-      ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 0 })
-      : Number(value).toLocaleString();
-  }
-
   const kpis = [
     {
       label: "Patients",
@@ -213,7 +311,6 @@ export default function DoctorDashboard() {
       href: "/patients",
       value: data?.patients_count,
       sub: "Registered pets",
-      money: false,
     },
     {
       label: "Appointments",
@@ -221,7 +318,6 @@ export default function DoctorDashboard() {
       href: "/appointments",
       value: data?.appointments_count,
       sub: "Booked visits",
-      money: false,
     },
     {
       label: "Receipts",
@@ -229,7 +325,6 @@ export default function DoctorDashboard() {
       href: "/receipts",
       value: data?.receipts_count,
       sub: "Issued to clients",
-      money: false,
     },
     {
       label: "Revenue",
@@ -237,7 +332,6 @@ export default function DoctorDashboard() {
       href: "/receipts",
       value: data?.receipts_total,
       sub: "Total billed",
-      money: true,
     },
   ];
 
@@ -423,7 +517,7 @@ export default function DoctorDashboard() {
         .doctor-dashboard .stat-box{
           display:flex;
           flex-direction:column;
-          gap:6px;
+          gap:8px;
           background:rgba(255,255,255,.72);
           border:1px solid rgba(255,255,255,.65);
           border-radius:16px;
@@ -431,13 +525,14 @@ export default function DoctorDashboard() {
           box-shadow:0 10px 24px rgba(0,0,0,.1);
           text-decoration:none;
           color:inherit;
+          text-align:center;
           transition:transform .16s ease,box-shadow .16s ease;
         }
         .doctor-dashboard .stat-box:hover{
           transform:translateY(-3px);
           box-shadow:0 14px 28px rgba(0,0,0,.16);
         }
-        .doctor-dashboard .stat-head{display:flex;align-items:center;gap:10px}
+        .doctor-dashboard .stat-head{display:flex;align-items:center;gap:10px;text-align:left}
         .doctor-dashboard .stat-icon{
           width:38px;
           height:38px;
@@ -456,7 +551,65 @@ export default function DoctorDashboard() {
           text-transform:uppercase;
           color:#333;
         }
-        .doctor-dashboard .stat-value{font-size:32px;font-weight:800;line-height:1.1;min-height:36px}
+        .doctor-dashboard .heart{display:flex;justify-content:center;padding:10px 0 0}
+        .doctor-dashboard .heart-circle{
+          position:relative;
+          width:120px;
+          height:120px;
+          border-radius:50%;
+          background:#fff;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);
+          animation:ddBeat var(--beat-speed,1.1s) infinite ease-in-out;
+        }
+        .doctor-dashboard .heart-circle::before{
+          content:"";
+          position:absolute;
+          inset:-10px;
+          border-radius:50%;
+          border:3px solid rgba(229,57,53,.6);
+          filter:drop-shadow(0 0 6px rgba(229,57,53,.75));
+          animation:ddPulse var(--beat-speed,1.1s) infinite;
+        }
+        .doctor-dashboard .heart-value{
+          font-size:clamp(16px,1.7vw,26px);
+          font-weight:800;
+          letter-spacing:-.5px;
+          line-height:1;
+          max-width:102px;
+          overflow:hidden;
+          text-overflow:ellipsis;
+          white-space:nowrap;
+        }
+        .doctor-dashboard .heart-circle .skeleton-value{width:56px;height:22px}
+        .doctor-dashboard .wave{margin:4px auto 0;width:100%;max-width:220px;height:34px;overflow:hidden}
+        .doctor-dashboard .wave svg{display:block;width:200%;height:34px}
+        .doctor-dashboard .ecg{
+          fill:none;
+          stroke:#e53935;
+          stroke-width:3;
+          stroke-linejoin:round;
+          stroke-dasharray:240;
+          filter:drop-shadow(0 0 5px rgba(229,57,53,.65));
+          animation:ddEcgMove var(--beat-speed,1.1s) linear infinite;
+        }
+        @keyframes ddBeat{
+          0%{transform:scale(1)}
+          30%{transform:scale(1.06)}
+          60%{transform:scale(.97)}
+          100%{transform:scale(1)}
+        }
+        @keyframes ddPulse{
+          0%{opacity:.75;transform:scale(.92)}
+          70%{opacity:0;transform:scale(1.22)}
+          100%{opacity:0}
+        }
+        @keyframes ddEcgMove{
+          from{stroke-dashoffset:0}
+          to{stroke-dashoffset:-240}
+        }
         .doctor-dashboard .stat-sub{font-size:13px;color:#555}
 
         .doctor-dashboard .skeleton{
@@ -540,6 +693,7 @@ export default function DoctorDashboard() {
         }
         @media (max-width:719px){
           .doctor-dashboard .stats-grid{grid-template-columns:1fr}
+          .doctor-dashboard .heart-circle{width:96px;height:96px}
         }
         @media (prefers-reduced-motion: reduce){
           .doctor-dashboard *,
@@ -629,16 +783,16 @@ export default function DoctorDashboard() {
 
           <div className="stats-grid">
             {kpis.map((kpi) => (
-              <Link key={kpi.label} href={kpi.href} className="stat-box">
-                <div className="stat-head">
-                  <span className="stat-icon" aria-hidden="true">
-                    {kpi.icon}
-                  </span>
-                  <span className="stat-label">{kpi.label}</span>
-                </div>
-                <span className="stat-value">{kpiDisplay(kpi.value, kpi.money)}</span>
-                <span className="stat-sub">{kpi.sub}</span>
-              </Link>
+              <HeartbeatStat
+                key={kpi.label}
+                label={kpi.label}
+                icon={kpi.icon}
+                href={kpi.href}
+                value={kpi.value}
+                sub={kpi.sub}
+                loading={loading}
+                error={error}
+              />
             ))}
           </div>
 
