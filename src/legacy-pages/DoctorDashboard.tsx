@@ -32,6 +32,11 @@ type DashboardData = {
   appointments_count: number | null;
   receipts_count: number | null;
   receipts_total: number | null;
+  series_labels: string[];
+  patients_series: number[];
+  appointments_series: number[];
+  receipts_series: number[];
+  revenue_series: number[];
   upcoming_appointments: UpcomingAppointment[];
   recent_visits: RecentVisit[];
   follow_ups: FollowUp[];
@@ -40,6 +45,19 @@ type DashboardData = {
 function toCountOrNull(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
+}
+
+function toSeries(value: unknown): number[] {
+  return Array.isArray(value)
+    ? value.map((v) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+      })
+    : [];
+}
+
+function toLabels(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((v) => String(v)) : [];
 }
 
 const NAV_ITEMS = [
@@ -182,97 +200,46 @@ function BanknoteIcon() {
   );
 }
 
-// Premium clinical monitor card: dark tile, white circle with a pulsing red
-// ring, animated ECG graph strip and a count-up (0 -> value). Beat speed
-// reacts to the value (55-100 BPM, capped so revenue does not strobe).
-function HeartbeatStat({
+// Stat card: small neutral icon, label and total up top, then a plain
+// 6-month bar graph of the real series (latest month highlighted). No
+// count-up or decorative animation — the graph carries the data.
+function StatCard({
   label,
   icon,
   href,
   value,
   sub,
+  series,
+  seriesLabels,
   loading,
   error,
-  delay = 0,
 }: {
   label: string;
   icon: React.ReactNode;
   href: string;
   value: number | null | undefined;
   sub: string;
+  series: number[] | undefined;
+  seriesLabels: string[];
   loading: boolean;
   error: string;
-  delay?: number;
 }) {
-  const [display, setDisplay] = useState(0);
   const numericValue = !loading && !error && value !== null && value !== undefined ? value : null;
-  const status = loading ? "loading" : error ? "error" : numericValue === null ? "empty" : "ready";
+  const values = series ?? [];
+  const max = values.reduce((m, v) => Math.max(m, v), 0);
+  const lastIndex = values.length - 1;
+  const state = loading ? "loading" : error ? "error" : numericValue === null ? "empty" : "ready";
 
-  useEffect(() => {
-    if (numericValue === null) {
-      setDisplay(0);
-      return;
-    }
-    const reduceMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) {
-      setDisplay(numericValue);
-      return;
-    }
-    let frame = 0;
-    const duration = 950;
-    const startedAt = performance.now() + delay;
-    const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - startedAt) / duration));
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(numericValue * eased);
-      if (t < 1) frame = requestAnimationFrame(tick);
-      else setDisplay(numericValue);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [numericValue, delay]);
-
-  // 55-100 BPM mapped logarithmically from the count, so big revenue totals
-  // do not turn the cards into a strobe.
-  const magnitude = numericValue && numericValue > 0 ? numericValue : 1;
-  const bpm = Math.min(
-    100,
-    Math.max(55, (Math.log10(magnitude + 1) / Math.log10(1000)) * 60 + 50)
-  );
-  const beatSpeed = `${60 / bpm}s`;
-
-  const ariaLabel =
-    numericValue !== null
-      ? `${label}: ${formatStat(numericValue)}. ${sub}. Pulse ${Math.round(bpm)} BPM.`
-      : `${label} unavailable. ${sub}`;
-
-  const liveLabel =
-    status === "ready" ? "LIVE" : status === "loading" ? "SYNC" : status === "error" ? "NO DATA" : "EMPTY";
-
-  const footLabel =
-    status === "ready"
-      ? "Total recorded"
-      : status === "loading"
-        ? "Syncing"
-        : status === "error"
-          ? "Data unavailable"
-          : "No records yet";
-
-  const ecgPath =
-    "M0 34 H30 L40 34 48 16 56 48 64 34 H96 L106 34 114 12 122 52 130 34 H162 L172 34 180 18 188 46 196 34 H228 L238 34 246 12 254 52 262 34 H294 L304 34 312 20 320 34";
+  const ariaLabel = loading
+    ? `${label}. Loading.`
+    : error
+      ? `${label}. Data unavailable.`
+      : `${label}, ${sub}: total ${formatStat(numericValue ?? 0)}.${
+          lastIndex >= 0 ? ` ${seriesLabels[lastIndex] ?? ""} ${formatStat(values[lastIndex])}.` : ""
+        }`;
 
   return (
-    <Link
-      href={href}
-      className="stat-box"
-      data-state={status}
-      style={{ "--beat-speed": beatSpeed } as React.CSSProperties}
-      aria-label={ariaLabel}
-    >
-      <span className="stat-sheen" aria-hidden="true" />
-
+    <Link href={href} className="stat-box" data-state={state} aria-label={ariaLabel}>
       <div className="stat-head">
         <span className="stat-icon" aria-hidden="true">
           {icon}
@@ -281,52 +248,60 @@ function HeartbeatStat({
           <span className="stat-label">{label}</span>
           <span className="stat-sub">{sub}</span>
         </span>
-        <span className={`stat-live is-${status}`} aria-hidden="true">
-          <span className="stat-live-dot" />
-          {liveLabel}
+        <span className="stat-value">
+          {loading ? (
+            <span className="skeleton skeleton-value-sm" aria-hidden="true" />
+          ) : numericValue !== null ? (
+            formatStat(numericValue)
+          ) : (
+            "—"
+          )}
         </span>
       </div>
 
-      <div className="heart" aria-hidden="true">
-        <span className="heart-wrap">
-          <span className="heart-orbit" />
-          <span className="heart-circle">
-            {loading ? (
-              <span className="skeleton skeleton-value" />
-            ) : numericValue !== null ? (
-              <span className="heart-value">{formatStat(display)}</span>
-            ) : (
-              <span className="heart-value heart-value-empty">—</span>
-            )}
-          </span>
-        </span>
-      </div>
+      {loading ? (
+        <div className="stat-graph is-skeleton" aria-hidden="true">
+          <div className="bars">
+            {[38, 62, 48, 74, 56, 84].map((h, i) => (
+              <span key={i} className="bar-skel" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        </div>
+      ) : error ? (
+        <div className="stat-graph stat-graph-empty" aria-hidden="true">
+          <span>Data unavailable</span>
+        </div>
+      ) : (
+        <div className="stat-graph" aria-hidden="true">
+          <div className="bars">
+            {values.map((v, i) => (
+              <span
+                key={i}
+                className="bar-col"
+                title={`${seriesLabels[i] ?? ""}: ${formatStat(v)}`}
+              >
+                <span
+                  className={`bar${i === lastIndex ? " is-last" : ""}`}
+                  style={{ height: max > 0 ? `${Math.max(5, (v / max) * 100)}%` : "0%" }}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="bar-labels">
+            {values.map((_, i) => (
+              <span key={i} className={i === lastIndex ? "is-last" : undefined}>
+                {seriesLabels[i] ?? ""}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
-      <div className="ecg-graph" aria-hidden="true">
-        <span className="ecg-lead">LEAD II</span>
-        <span className="ecg-bpm">
-          {numericValue !== null ? Math.round(bpm) : "--"}
-          <small>BPM</small>
+      <div className="stat-foot">
+        <span>
+          {!loading && !error && max === 0 ? "No activity in this period" : "Last 6 months"}
         </span>
-        <svg viewBox="0 0 320 64" preserveAspectRatio="none" focusable="false">
-          <path className="ecg-baseline" d="M0 34 H320" vectorEffect="non-scaling-stroke" />
-          <path className="ecg-area" d={`${ecgPath} L320 64 L0 64 Z`} />
-          <path
-            className="ecg"
-            d={ecgPath}
-            vectorEffect="non-scaling-stroke"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span className="ecg-scan" />
-      </div>
-
-      <div className="stat-foot" aria-hidden="true">
-        <span>{footLabel}</span>
-        <span className="stat-cta">
-          Open <span className="stat-arrow">→</span>
-        </span>
+        {!loading && !error && max > 0 && <span>Peak {formatStat(max)}</span>}
       </div>
     </Link>
   );
@@ -364,6 +339,11 @@ export default function DoctorDashboard() {
           appointments_count: toCountOrNull(d.appointments_count),
           receipts_count: toCountOrNull(d.receipts_count),
           receipts_total: toCountOrNull(d.receipts_total),
+          series_labels: toLabels(d.series_labels),
+          patients_series: toSeries(d.patients_series),
+          appointments_series: toSeries(d.appointments_series),
+          receipts_series: toSeries(d.receipts_series),
+          revenue_series: toSeries(d.revenue_series),
           upcoming_appointments: Array.isArray(d.upcoming_appointments) ? d.upcoming_appointments : [],
           recent_visits: Array.isArray(d.recent_visits) ? d.recent_visits : [],
           follow_ups: Array.isArray(d.follow_ups) ? d.follow_ups : [],
@@ -438,6 +418,7 @@ export default function DoctorDashboard() {
       href: "/patients",
       value: data?.patients_count,
       sub: "Registered pets",
+      series: data?.patients_series,
     },
     {
       label: "Appointments",
@@ -445,6 +426,7 @@ export default function DoctorDashboard() {
       href: "/appointments",
       value: data?.appointments_count,
       sub: "Booked visits",
+      series: data?.appointments_series,
     },
     {
       label: "Receipts",
@@ -452,6 +434,7 @@ export default function DoctorDashboard() {
       href: "/receipts",
       value: data?.receipts_count,
       sub: "Issued to clients",
+      series: data?.receipts_series,
     },
     {
       label: "Revenue",
@@ -459,6 +442,7 @@ export default function DoctorDashboard() {
       href: "/receipts",
       value: data?.receipts_total,
       sub: "Total billed",
+      series: data?.revenue_series,
     },
   ];
 
@@ -636,240 +620,81 @@ export default function DoctorDashboard() {
         }
         .doctor-dashboard .quick-action:hover{transform:translateY(-2px);background:#111}
 
-        .doctor-dashboard .stats-title{
-          display:flex;
-          align-items:flex-end;
-          justify-content:space-between;
-          gap:16px;
-          flex-wrap:wrap;
-        }
-        .doctor-dashboard .stats-title-main{display:flex;gap:12px;align-items:flex-start}
-        .doctor-dashboard .stats-title-mark{
-          width:4px;height:36px;border-radius:999px;
-          background:linear-gradient(#ff3b30,#6d0d08);
-          margin-top:2px;flex-shrink:0;
-        }
-        .doctor-dashboard .stats-title h2{
-          margin:0;font-size:15px;font-weight:800;letter-spacing:2.2px;
-          text-transform:uppercase;color:#111;
-        }
-        .doctor-dashboard .stats-title p{margin:3px 0 0;font-size:12.5px;color:#555}
-        .doctor-dashboard .stats-title-chip{
-          font-size:9.5px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
-          color:#a1140d;border:1px solid rgba(229,57,53,.35);
-          background:rgba(229,57,53,.08);border-radius:999px;padding:6px 11px;
-        }
-
         .doctor-dashboard .stats-grid{
           display:grid;
           grid-template-columns:repeat(4,minmax(0,1fr));
-          gap:20px;
+          gap:16px;
         }
         .doctor-dashboard .stat-box{
-          position:relative;
-          overflow:hidden;
           display:flex;
           flex-direction:column;
-          background:
-            radial-gradient(320px 180px at 85% -20%,rgba(229,57,53,.38),transparent 60%),
-            radial-gradient(260px 210px at -10% 110%,rgba(229,57,53,.14),transparent 55%),
-            linear-gradient(165deg,#17171b 0%,#0a0a0c 52%,#121216 100%);
-          border:1px solid rgba(255,255,255,.13);
-          border-radius:20px;
-          padding:20px 20px 14px;
-          box-shadow:0 22px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08);
+          gap:14px;
+          background:rgba(255,255,255,.72);
+          border:1px solid rgba(255,255,255,.65);
+          border-radius:18px;
+          padding:18px;
+          box-shadow:0 10px 24px rgba(0,0,0,.1);
           text-decoration:none;
-          color:#fff;
-          transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
-        }
-        .doctor-dashboard .stat-box::before{
-          content:"";
-          position:absolute;top:0;left:20px;right:20px;height:2px;
-          background:linear-gradient(90deg,transparent,#ff3b30,transparent);
-          opacity:.85;z-index:2;
-        }
-        .doctor-dashboard .stat-box>*{position:relative;z-index:1}
-        .doctor-dashboard .stat-box>.stat-sheen{
-          position:absolute;top:-25%;bottom:-25%;left:0;width:45%;z-index:0;
-          background:linear-gradient(105deg,transparent,rgba(255,255,255,.09),transparent);
-          transform:skewX(-18deg) translateX(-180%);
-          transition:transform .7s ease;pointer-events:none;
+          color:#111;
+          transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
         }
         .doctor-dashboard .stat-box:hover{
-          transform:translateY(-4px);
-          border-color:rgba(255,92,82,.55);
-          box-shadow:0 28px 52px rgba(0,0,0,.45),0 0 0 1px rgba(229,57,53,.18),inset 0 1px 0 rgba(255,255,255,.1);
+          transform:translateY(-2px);
+          border-color:rgba(0,0,0,.18);
+          box-shadow:0 14px 28px rgba(0,0,0,.14);
         }
-        .doctor-dashboard .stat-box:hover>.stat-sheen{transform:skewX(-18deg) translateX(430%)}
-        .doctor-dashboard .stat-box:focus-visible{outline:3px solid #ff3b30;outline-offset:3px}
-        .doctor-dashboard .stat-box[data-state="error"]{border-color:rgba(255,92,82,.6)}
-        .doctor-dashboard .stat-box[data-state="loading"] .ecg-graph,
-        .doctor-dashboard .stat-box[data-state="error"] .ecg-graph{opacity:.45}
+        .doctor-dashboard .stat-box:focus-visible{outline:3px solid #c81e1e;outline-offset:2px}
+        .doctor-dashboard .stat-box[data-state="error"]{border-color:rgba(200,30,30,.45)}
 
-        .doctor-dashboard .stat-head{display:flex;align-items:center;gap:12px}
+        .doctor-dashboard .stat-head{display:flex;align-items:flex-start;gap:10px}
         .doctor-dashboard .stat-icon{
-          width:44px;height:44px;border-radius:14px;flex-shrink:0;
-          display:grid;place-items:center;color:#ff5a52;
-          background:linear-gradient(160deg,rgba(229,57,53,.3),rgba(229,57,53,.07));
-          border:1px solid rgba(255,92,82,.45);
-          box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 18px rgba(0,0,0,.35);
+          width:34px;height:34px;border-radius:10px;flex-shrink:0;
+          display:grid;place-items:center;color:#222;
+          background:rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.08);
         }
-        .doctor-dashboard .stat-icon svg{display:block}
-        .doctor-dashboard .stat-titlewrap{
-          display:flex;flex-direction:column;gap:2px;min-width:0;margin-right:auto;
-        }
+        .doctor-dashboard .stat-icon svg{width:18px;height:18px;display:block}
+        .doctor-dashboard .stat-titlewrap{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
         .doctor-dashboard .stat-label{
-          font-size:12px;font-weight:800;letter-spacing:1.8px;
-          text-transform:uppercase;color:#fff;
+          font-size:11px;font-weight:800;letter-spacing:1.4px;
+          text-transform:uppercase;color:#111;
         }
         .doctor-dashboard .stat-sub{
-          font-size:12px;color:#9c9ca6;
+          font-size:12px;color:#666;
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
         }
-        .doctor-dashboard .stat-live{
-          display:inline-flex;align-items:center;gap:6px;flex-shrink:0;
-          font-size:9px;font-weight:800;letter-spacing:1.6px;color:#ff8a80;
-          border:1px solid rgba(255,92,82,.4);background:rgba(229,57,53,.12);
-          border-radius:999px;padding:5px 9px;
+        .doctor-dashboard .stat-value{
+          font-size:24px;font-weight:800;line-height:1.1;color:#111;
+          font-variant-numeric:tabular-nums;flex-shrink:0;
         }
-        .doctor-dashboard .stat-live-dot{
-          width:6px;height:6px;border-radius:50%;background:#ff3b30;
-          animation:ddLiveDot var(--beat-speed,1.1s) ease-out infinite;
-        }
-        .doctor-dashboard .stat-live.is-loading,
-        .doctor-dashboard .stat-live.is-error,
-        .doctor-dashboard .stat-live.is-empty{
-          color:#a8a8b2;border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.05);
-        }
-        .doctor-dashboard .stat-live.is-loading .stat-live-dot,
-        .doctor-dashboard .stat-live.is-error .stat-live-dot,
-        .doctor-dashboard .stat-live.is-empty .stat-live-dot{
-          background:#8b8b94;animation:none;
-        }
-        @keyframes ddLiveDot{
-          0%{box-shadow:0 0 0 0 rgba(255,59,48,.5)}
-          70%{box-shadow:0 0 0 7px rgba(255,59,48,0)}
-          100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}
-        }
-        .doctor-dashboard .heart{display:flex;justify-content:center;padding:24px 0 6px}
-        .doctor-dashboard .heart-wrap{position:relative;display:block}
-        .doctor-dashboard .heart-orbit{
-          position:absolute;inset:-15px;border-radius:50%;
-          border:1px dashed rgba(255,255,255,.22);
-          animation:ddSpin 26s linear infinite;
-        }
-        .doctor-dashboard .heart-orbit::before{
-          content:"";position:absolute;top:-3px;left:50%;
-          width:6px;height:6px;margin-left:-3px;border-radius:50%;
-          background:#ff3b30;box-shadow:0 0 8px rgba(255,59,48,.9);
-        }
-        @keyframes ddSpin{to{transform:rotate(360deg)}}
-        .doctor-dashboard .heart-circle{
-          position:relative;
-          width:124px;height:124px;
-          border-radius:50%;
-          background:radial-gradient(circle at 32% 28%,#ffffff,#e9e9ee 74%);
-          border:1px solid rgba(255,255,255,.7);
-          display:flex;align-items:center;justify-content:center;
-          box-shadow:0 20px 38px rgba(0,0,0,.55),inset 0 -10px 18px rgba(0,0,0,.1),inset 0 2px 3px #fff;
-          animation:ddBeat var(--beat-speed,1.1s) infinite ease-in-out;
-        }
-        .doctor-dashboard .heart-circle::before{
-          content:"";
-          position:absolute;inset:-9px;border-radius:50%;
-          border:2px solid rgba(255,59,48,.75);
-          filter:drop-shadow(0 0 7px rgba(255,59,48,.8));
-          animation:ddPulse var(--beat-speed,1.1s) infinite;
-        }
-        .doctor-dashboard .heart-circle::after{
-          content:"";
-          position:absolute;inset:7px;border-radius:50%;
-          border:1px solid rgba(0,0,0,.08);pointer-events:none;
-        }
-        .doctor-dashboard .heart-value{
-          color:#0b0b0d;
-          font-size:clamp(17px,1.8vw,28px);
-          font-weight:800;letter-spacing:-.5px;line-height:1;
-          font-variant-numeric:tabular-nums;
-          max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-        }
-        .doctor-dashboard .heart-value-empty{color:#8b8b94}
-        .doctor-dashboard .heart-circle .skeleton-value{width:56px;height:22px}
+        .doctor-dashboard .skeleton-value-sm{width:52px;height:22px;border-radius:6px}
 
-        .doctor-dashboard .ecg-graph{
-          position:relative;margin:16px -20px 0;height:74px;overflow:hidden;
-          border-top:1px solid rgba(255,255,255,.09);
-          background:
-            linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
-            linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px),
-            linear-gradient(180deg,rgba(255,255,255,.025),rgba(0,0,0,.25));
-          background-size:22px 18px,22px 18px,100% 100%;
+        .doctor-dashboard .stat-graph{min-height:92px;display:flex;flex-direction:column;justify-content:flex-end}
+        .doctor-dashboard .stat-graph-empty{align-items:center;justify-content:center}
+        .doctor-dashboard .stat-graph-empty span{font-size:12px;color:#888}
+        .doctor-dashboard .bars{
+          display:flex;align-items:flex-end;gap:8px;height:64px;
+          border-bottom:1px solid rgba(0,0,0,.14);
         }
-        .doctor-dashboard .ecg-graph svg{
-          position:absolute;inset:16px 0 4px;width:100%;height:calc(100% - 20px);
-          overflow:visible;
+        .doctor-dashboard .stat-graph.is-skeleton .bars{border-bottom-color:transparent}
+        .doctor-dashboard .bar-col{flex:1;height:100%;display:flex;align-items:flex-end;min-width:0}
+        .doctor-dashboard .bar{
+          display:block;width:100%;border-radius:3px 3px 0 0;background:#2b2b2e;
         }
-        .doctor-dashboard .ecg-lead{
-          position:absolute;top:8px;left:14px;z-index:2;
-          font-size:8.5px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.42);
+        .doctor-dashboard .bar.is-last{background:#c81e1e}
+        .doctor-dashboard .bar-skel{flex:1;border-radius:3px 3px 0 0;background:rgba(0,0,0,.08)}
+        .doctor-dashboard .bar-labels{display:flex;gap:8px;margin-top:7px}
+        .doctor-dashboard .bar-labels span{
+          flex:1;text-align:center;font-size:10px;color:#888;min-width:0;
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
         }
-        .doctor-dashboard .ecg-bpm{
-          position:absolute;top:5px;right:14px;z-index:2;
-          font-size:15px;font-weight:800;color:#ff5147;letter-spacing:.4px;
-          font-variant-numeric:tabular-nums;
-        }
-        .doctor-dashboard .ecg-bpm small{
-          font-size:8px;font-weight:800;letter-spacing:1.4px;margin-left:4px;
-          color:rgba(255,138,128,.85);
-        }
-        .doctor-dashboard .ecg-scan{
-          position:absolute;top:0;bottom:0;left:0;width:26%;z-index:1;pointer-events:none;
-          background:linear-gradient(90deg,transparent,rgba(255,59,48,.14),transparent);
-          transform:translateX(-120%);
-          animation:ddScan var(--beat-speed,1.1s) linear infinite;
-        }
-        @keyframes ddScan{
-          from{transform:translateX(-120%)}
-          to{transform:translateX(470%)}
-        }
-        .doctor-dashboard .ecg-area{fill:rgba(229,57,53,.13)}
-        .doctor-dashboard .ecg-baseline{
-          fill:none;stroke:rgba(255,255,255,.14);stroke-width:1;stroke-dasharray:2 6;
-        }
-        .doctor-dashboard .ecg{
-          fill:none;stroke:#ff3b30;stroke-width:2.6;
-          stroke-dasharray:240;
-          filter:drop-shadow(0 0 5px rgba(255,59,48,.7));
-          animation:ddEcgMove var(--beat-speed,1.1s) linear infinite;
-        }
-        .doctor-dashboard .stat-box:hover .ecg{stroke:#ff6a61}
-        @keyframes ddBeat{
-          0%{transform:scale(1)}
-          30%{transform:scale(1.05)}
-          60%{transform:scale(.98)}
-          100%{transform:scale(1)}
-        }
-        @keyframes ddPulse{
-          0%{opacity:.8;transform:scale(.93)}
-          70%{opacity:0;transform:scale(1.2)}
-          100%{opacity:0}
-        }
-        @keyframes ddEcgMove{
-          from{stroke-dashoffset:0}
-          to{stroke-dashoffset:-240}
-        }
+        .doctor-dashboard .bar-labels span.is-last{color:#c81e1e;font-weight:700}
 
         .doctor-dashboard .stat-foot{
-          display:flex;align-items:center;justify-content:space-between;gap:12px;
-          margin-top:12px;
-          font-size:9.5px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
-          color:#8e8e98;
+          display:flex;justify-content:space-between;gap:10px;
+          border-top:1px solid rgba(0,0,0,.07);padding-top:12px;
+          font-size:11px;color:#777;
         }
-        .doctor-dashboard .stat-cta{color:#ff6a61;display:inline-flex;align-items:center;gap:6px}
-        .doctor-dashboard .stat-arrow{
-          display:inline-block;transition:transform .18s ease;
-        }
-        .doctor-dashboard .stat-box:hover .stat-arrow{transform:translateX(3px)}
+        .doctor-dashboard .stat-foot span:last-child{color:#444;font-weight:600}
 
         .doctor-dashboard .skeleton{
           display:inline-block;
@@ -952,10 +777,8 @@ export default function DoctorDashboard() {
         }
         @media (max-width:719px){
           .doctor-dashboard .stats-grid{grid-template-columns:1fr}
-          .doctor-dashboard .stat-box{padding:18px 16px 12px}
-          .doctor-dashboard .ecg-graph{margin-left:-16px;margin-right:-16px}
-          .doctor-dashboard .heart-circle{width:96px;height:96px}
-          .doctor-dashboard .heart-value{max-width:82px;font-size:20px}
+          .doctor-dashboard .bars{height:56px}
+          .doctor-dashboard .stat-value{font-size:22px}
         }
         @media (prefers-reduced-motion: reduce){
           .doctor-dashboard *,
@@ -1043,31 +866,19 @@ export default function DoctorDashboard() {
             ))}
           </div>
 
-          <div className="stats-title">
-            <div className="stats-title-main">
-              <span className="stats-title-mark" aria-hidden="true" />
-              <div>
-                <h2>Clinic pulse</h2>
-                <p>Live operational totals — select a card to open the module.</p>
-              </div>
-            </div>
-            <span className="stats-title-chip" aria-hidden="true">
-              Real-time overview
-            </span>
-          </div>
-
           <div className="stats-grid">
-            {kpis.map((kpi, index) => (
-              <HeartbeatStat
+            {kpis.map((kpi) => (
+              <StatCard
                 key={kpi.label}
                 label={kpi.label}
                 icon={kpi.icon}
                 href={kpi.href}
                 value={kpi.value}
                 sub={kpi.sub}
+                series={kpi.series}
+                seriesLabels={data?.series_labels ?? []}
                 loading={loading}
                 error={error}
-                delay={index * 130}
               />
             ))}
           </div>
