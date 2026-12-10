@@ -10,6 +10,7 @@ import { getRole } from "@/utils/auth";
 
 export default function Allergies() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [allergies, setAllergies] = useState<any[]>([]);
   const [form, setForm] = useState({
@@ -63,6 +64,7 @@ export default function Allergies() {
   }
 
   function startEdit(a) {
+    setShowRegisterForm(true);
     setEditingId(a.id);
     setForm({
       patient: String(a.patient?.id ?? a.patient ?? ""),
@@ -171,9 +173,8 @@ export default function Allergies() {
 
       <main className="main">
         <div className="card">
-          <h1>Allergies 🐾</h1>
-          <p className="page-desc">Track sensitivities clearly to keep every patient safe.</p>
-          <form onSubmit={handleSubmit}>
+          {showRegisterForm && (
+      <form onSubmit={handleSubmit}>
             <div className="grid">
               <div>
                 <label>Patient</label>
@@ -207,10 +208,55 @@ export default function Allergies() {
               </button>
               {editingId ? <button className="action-btn" type="button" onClick={clearForm}>Cancel</button> : null}
             </div>
-            {status ? <p>{status}</p> : null}
-          </form>
+            </form>
+          )}
+          {status ? <p>{status}</p> : null}
         </div>
 
+              <section
+        style={{
+          background: "rgba(255,255,255,.72)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          borderRadius: 18,
+          padding: 18,
+          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          marginTop: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 12,
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 20 }}>Allergies 🐾</h2>
+          <button
+            type="button"
+            onClick={() => setShowRegisterForm((v) => !v)}
+            aria-expanded={showRegisterForm}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {showRegisterForm ? "Hide form" : "+ Register Allergy"}
+          </button>
+        </div>
+        {allergies.length === 0 ? (
+          <p style={{ margin: 0, color: "#555" }}>No allergies yet.</p>
+        ) : null}
         <div className="items">
           {allergies.map((a) => (
             <div key={a.id} className="card">
@@ -224,6 +270,7 @@ export default function Allergies() {
             </div>
           ))}
         </div>
+      </section>
       </main>
     </div>
   );

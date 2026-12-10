@@ -12,6 +12,7 @@ import { getRole } from "@/utils/auth";
 
 export default function Documents() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const fileRef = useRef<any>(null);
   const [patients, setPatients] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
@@ -83,6 +84,7 @@ export default function Documents() {
   }
 
   function startEdit(d) {
+    setShowRegisterForm(true);
     setEditingId(d.id);
     setForm({
       patient: String(d.patient?.id ?? d.patient ?? ""),
@@ -194,8 +196,6 @@ export default function Documents() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      <h1>Documents 🐾</h1>
-      <p className="page-desc">Premium records and reports for every patient visit.</p>
       <div className="crud-record-card">
         <h3>Generate Full Patient PDF Report 🐾</h3>
         <label>Patient For Report</label>
@@ -211,6 +211,7 @@ export default function Documents() {
           {generatingPdf ? "Generating..." : "Download Full PDF"}
         </button>
       </div>
+      {showRegisterForm && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -226,7 +227,53 @@ export default function Documents() {
         <button type="submit">{editingId ? "Update Document" : "Add Document"}</button>
         {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
+      )}
       <p className="status-msg">{status}</p>
+      <section
+        style={{
+          background: "rgba(255,255,255,.72)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          borderRadius: 18,
+          padding: 18,
+          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          marginTop: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 12,
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 20 }}>Documents 🐾</h2>
+          <button
+            type="button"
+            onClick={() => setShowRegisterForm((v) => !v)}
+            aria-expanded={showRegisterForm}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {showRegisterForm ? "Hide form" : "+ Register Document"}
+          </button>
+        </div>
+        {documents.length === 0 ? (
+          <p style={{ margin: 0, color: "#555" }}>No documents yet.</p>
+        ) : null}
+      <div className="crud-list">
       {documents.map((d) => (
         <div key={d.id} className="crud-record-card">
           <strong>{d.title || "Document"}</strong>
@@ -247,6 +294,8 @@ export default function Documents() {
           </div>
         </div>
       ))}
+      </div>
+      </section>
       </div>
       </main>
       </div>

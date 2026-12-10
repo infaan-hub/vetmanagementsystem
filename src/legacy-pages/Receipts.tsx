@@ -10,6 +10,7 @@ import { getRole } from "@/utils/auth";
 
 export default function Receipts() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
@@ -62,6 +63,7 @@ export default function Receipts() {
   }
 
   function startEdit(r) {
+    setShowRegisterForm(true);
     setEditingId(r.id);
     setForm({
       amount: r.amount || "",
@@ -214,12 +216,8 @@ export default function Receipts() {
       )}
 
       <main className="main">
-        <section className="hero">
-          <h1>Receipts 🐾</h1>
-          <p className="page-desc">Clear billing records for every client and visit.</p>
-        </section>
-
-        <section className="form-card">
+        {showRegisterForm && (
+<section className="form-card">
           <form onSubmit={handleSubmit}>
             <div className="grid">
               <div>
@@ -255,10 +253,55 @@ export default function Receipts() {
               {editingId ? <button type="button" className="action-btn" onClick={clearForm}>Cancel</button> : null}
             </div>
           </form>
-          <p className="status">{status}</p>
-        </section>
+          </section>
+        )}
+        <p className="status">{status}</p>
 
-        <section className="list">
+              <section
+        style={{
+          background: "rgba(255,255,255,.72)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          borderRadius: 18,
+          padding: 18,
+          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          marginTop: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 12,
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 20 }}>Receipts 🐾</h2>
+          <button
+            type="button"
+            onClick={() => setShowRegisterForm((v) => !v)}
+            aria-expanded={showRegisterForm}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {showRegisterForm ? "Hide form" : "+ Register Receipt"}
+          </button>
+        </div>
+        {receipts.length === 0 ? (
+          <p style={{ margin: 0, color: "#555" }}>No receipts yet.</p>
+        ) : null}
+          <div className="list">
           {receipts.map((r) => (
             <article key={r.id} className="record-card">
               <strong>Receipt {r.id}</strong>
@@ -271,6 +314,7 @@ export default function Receipts() {
               </div>
             </article>
           ))}
+          </div>
         </section>
       </main>
     </div>

@@ -11,6 +11,7 @@ import { getRole } from "@/utils/auth";
 
 export default function Vitals() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
   const [vitals, setVitals] = useState<any[]>([]);
@@ -92,6 +93,7 @@ export default function Vitals() {
   }
 
   function startEdit(v) {
+    setShowRegisterForm(true);
     const patientId = String(v.patient?.id ?? v.patient ?? v.visit?.patient ?? "");
     setEditingId(v.id);
     setForm({
@@ -185,8 +187,7 @@ export default function Vitals() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      <h1>Vitals 🐾</h1>
-      <p className="page-desc">Monitor key health indicators for better decisions.</p>
+      {showRegisterForm && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -213,7 +214,53 @@ export default function Vitals() {
         <button type="submit">{editingId ? "Update Vitals" : "Add Vitals"}</button>
         {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
+      )}
       <p className="status-msg">{status}</p>
+      <section
+        style={{
+          background: "rgba(255,255,255,.72)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          borderRadius: 18,
+          padding: 18,
+          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          marginTop: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 12,
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 20 }}>Vitals 🐾</h2>
+          <button
+            type="button"
+            onClick={() => setShowRegisterForm((v) => !v)}
+            aria-expanded={showRegisterForm}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {showRegisterForm ? "Hide form" : "+ Register Vitals"}
+          </button>
+        </div>
+        {vitals.length === 0 ? (
+          <p style={{ margin: 0, color: "#555" }}>No vitals yet.</p>
+        ) : null}
+      <div className="crud-list">
       {vitals.map((v) => (
         <div key={v.id} className="crud-record-card">
           <strong>{v.patient_name || `Patient ${v.patient}`}</strong>
@@ -223,6 +270,8 @@ export default function Vitals() {
           <button type="button" className="action-btn" onClick={() => handleDelete(v.id)}>Delete</button>
         </div>
       ))}
+      </div>
+      </section>
       </div>
       </main>
       </div>
