@@ -106,6 +106,19 @@ input[type="reset"]:disabled {
   color: #111;
 }
 
+/* Sidebar nav links: icon + label on one row (NavIcon glyphs) */
+.sidebar .nav a,
+.crud-sidebar .crud-nav a,
+.crud-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-icon {
+  flex: none;
+}
+
 @media (max-width: 900px) {
   .layout {
     flex-direction: column !important;

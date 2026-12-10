@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function Receipts() {
   const [receipts, setReceipts] = useState<any[]>([]);
@@ -185,10 +186,10 @@ export default function Receipts() {
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
         <nav className="nav">
-          <a href="/doctor-dashboard">Dashboard</a>
-          <a href="/visits">Visits</a>
-          <a className="active" href="/receipts">Receipts</a>
-          <a href="/overview">Overview</a>
+          <a href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</a>
+          <a href="/visits"><NavIcon name="visits" />Visits</a>
+          <a className="active" href="/receipts"><NavIcon name="receipts" />Receipts</a>
+          <a href="/overview"><NavIcon name="overview" />Overview</a>
         </nav>
       </aside>
 

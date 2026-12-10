@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 type UpcomingAppointment = {
   id: number;
@@ -61,19 +62,19 @@ function toLabels(value: unknown): string[] {
 }
 
 const NAV_ITEMS = [
-  { label: "Dashboard", href: "/doctor-dashboard" },
-  { label: "Overview", href: "/overview" },
-  { label: "Patients", href: "/patients" },
-  { label: "Appointments", href: "/appointments" },
-  { label: "Clients", href: "/clients" },
-  { label: "Visits", href: "/visits" },
-  { label: "Treatments", href: "/treatments" },
-  { label: "Allergies", href: "/allergies" },
-  { label: "Vitals", href: "/vitals" },
-  { label: "Medical Notes", href: "/medical-notes" },
-  { label: "Medications", href: "/medications" },
-  { label: "Documents", href: "/documents" },
-  { label: "Receipts", href: "/receipts" },
+  { label: "Dashboard", icon: "dashboard", href: "/doctor-dashboard" },
+  { label: "Overview", icon: "overview", href: "/overview" },
+  { label: "Patients", icon: "patients", href: "/patients" },
+  { label: "Appointments", icon: "appointments", href: "/appointments" },
+  { label: "Clients", icon: "clients", href: "/clients" },
+  { label: "Visits", icon: "visits", href: "/visits" },
+  { label: "Treatments", icon: "treatments", href: "/treatments" },
+  { label: "Allergies", icon: "allergies", href: "/allergies" },
+  { label: "Vitals", icon: "vitals", href: "/vitals" },
+  { label: "Medical Notes", icon: "medical-notes", href: "/medical-notes" },
+  { label: "Medications", icon: "medications", href: "/medications" },
+  { label: "Documents", icon: "documents", href: "/documents" },
+  { label: "Receipts", icon: "receipts", href: "/receipts" },
 ];
 
 const QUICK_ACTIONS = [
@@ -477,7 +478,9 @@ export default function DoctorDashboard() {
         .doctor-dashboard .sidebar h2{text-align:center;margin:0 0 18px;font-size:18px}
         .doctor-dashboard .nav{display:flex;flex-direction:column;gap:6px;margin-top:8px}
         .doctor-dashboard .nav a{
-          display:block;
+          display:flex;
+          align-items:center;
+          gap:10px;
           padding:10px 14px;
           border-radius:12px;
           font-weight:600;
@@ -799,6 +802,7 @@ export default function DoctorDashboard() {
               href={item.href}
               aria-current={item.href === "/doctor-dashboard" ? "page" : undefined}
             >
+              <NavIcon name={item.icon} />
               {item.label}
             </Link>
           ))}

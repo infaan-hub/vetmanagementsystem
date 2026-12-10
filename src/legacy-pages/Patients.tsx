@@ -4,6 +4,7 @@
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function Patients() {
   const fileRef = useRef<any>(null);
@@ -346,10 +347,10 @@ export default function Patients() {
         <SidebarBrand />
         <h2>VMS Customer Panel</h2>
         <nav className="crud-nav">
-          <a href="/customer-dashboard">Dashboard</a>
-          <a className="active" href="/patients">Patients</a>
-          <a href="/appointments">Appointments</a>
-          <a href="/overview">Overview</a>
+          <a href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
+          <a className="active" href="/patients"><NavIcon name="patients" />Patients</a>
+          <a href="/appointments"><NavIcon name="appointments" />Appointments</a>
+          <a href="/overview"><NavIcon name="overview" />Overview</a>
         </nav>
       </aside>
       <main className="crud-main">

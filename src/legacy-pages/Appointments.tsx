@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function Appointments() {
   const [clients, setClients] = useState<any[]>([]);
@@ -202,10 +203,10 @@ export default function Appointments() {
         <SidebarBrand />
         <h2>VMS Customer Panel</h2>
         <nav className="nav">
-          <a href="/customer-dashboard">Dashboard</a>
-          <a className="active" href="/appointments">Appointments</a>
-          <a href="/patients">Patients</a>
-          <a href="/overview">Overview</a>
+          <a href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
+          <a className="active" href="/appointments"><NavIcon name="appointments" />Appointments</a>
+          <a href="/patients"><NavIcon name="patients" />Patients</a>
+          <a href="/overview"><NavIcon name="overview" />Overview</a>
         </nav>
       </aside>
 

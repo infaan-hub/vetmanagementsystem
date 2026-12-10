@@ -4,6 +4,7 @@
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function Medications() {
   const [patients, setPatients] = useState<any[]>([]);
@@ -147,15 +148,15 @@ export default function Medications() {
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
         <nav className="crud-nav">
-          <a href="/doctor-dashboard">Dashboard</a>
-          <a href="/receipts">Receipts</a>
-          <a href="/visits">Visits</a>
-          <a href="/allergies">Allergies</a>
-          <a href="/vitals">Vitals</a>
-          <a href="/medical-notes">Medical Notes</a>
-          <a className="active" href="/medications">Medications</a>
-          <a href="/documents">Documents</a>
-          <a href="/treatments">Treatments</a>
+          <a href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</a>
+          <a href="/receipts"><NavIcon name="receipts" />Receipts</a>
+          <a href="/visits"><NavIcon name="visits" />Visits</a>
+          <a href="/allergies"><NavIcon name="allergies" />Allergies</a>
+          <a href="/vitals"><NavIcon name="vitals" />Vitals</a>
+          <a href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</a>
+          <a className="active" href="/medications"><NavIcon name="medications" />Medications</a>
+          <a href="/documents"><NavIcon name="documents" />Documents</a>
+          <a href="/treatments"><NavIcon name="treatments" />Treatments</a>
         </nav>
       </aside>
       <main className="crud-main">

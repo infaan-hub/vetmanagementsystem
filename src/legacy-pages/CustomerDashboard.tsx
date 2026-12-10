@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import API from "@/lib/api";
 import { logout } from "@/utils/auth";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function CustomerDashboard() {
   const initialized = useRef(false);
@@ -381,12 +382,10 @@ body{
         <SidebarBrand />
         <h2>VMS Customer panel🐾</h2>
         <nav className="nav">
-          <a className="active" href="/customer-dashboard">
-            Dashboard
-          </a>
-          <a href="/appointments">Appointments</a>
-          <a href="/patients">Patients</a>
-          <a href="/overview">Overview</a>
+          <a className="active" href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
+          <a href="/appointments"><NavIcon name="appointments" />Appointments</a>
+          <a href="/patients"><NavIcon name="patients" />Patients</a>
+          <a href="/overview"><NavIcon name="overview" />Overview</a>
         </nav>
       </aside>
 

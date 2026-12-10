@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
 import { generatePatientReportPdf, loadPatientReportData } from "@/utils/patientReportPdf";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function CustomerOverview() {
   const [data, setData] = useState<any>({
@@ -149,12 +150,10 @@ body{
       <aside className="sidebar">
         <SidebarBrand />
         <nav className="nav">
-          <a href="/customer-dashboard">Dashboard</a>
-          <a className="active" href="/overview">
-            Overview
-          </a>
-          <a href="/appointments">Appointment</a>
-          <a href="/patients">Patients</a>
+          <a href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
+          <a className="active" href="/overview"><NavIcon name="overview" />Overview</a>
+          <a href="/appointments"><NavIcon name="appointments" />Appointment</a>
+          <a href="/patients"><NavIcon name="patients" />Patients</a>
         </nav>
       </aside>
 

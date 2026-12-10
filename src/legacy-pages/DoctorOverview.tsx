@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
+import NavIcon from "@/components/NavIcons";
 
 export default function DoctorOverview() {
   const [clients, setClients] = useState<any[]>([]);
@@ -194,17 +195,15 @@ body{
         <SidebarBrand />
         <h2>🩺 VMS Overview</h2>
         <nav className="nav">
-          <a href="/doctor">Dashboard</a>
-          <a className="active" href="/overview/">
-            Overview
-          </a>
-          <a href="/allergies/">Allergies</a>
-          <a href="/visits/">Visits</a>
-          <a href="/vitals/">Vitals</a>
-          <a href="/medical-notes/">Medical Notes</a>
-          <a href="/medications/">Medications</a>
-          <a href="/documents/">Documents</a>
-          <a href="/treatments/">Treatments</a>
+          <a href="/doctor"><NavIcon name="dashboard" />Dashboard</a>
+          <a className="active" href="/overview/"><NavIcon name="overview" />Overview</a>
+          <a href="/allergies/"><NavIcon name="allergies" />Allergies</a>
+          <a href="/visits/"><NavIcon name="visits" />Visits</a>
+          <a href="/vitals/"><NavIcon name="vitals" />Vitals</a>
+          <a href="/medical-notes/"><NavIcon name="medical-notes" />Medical Notes</a>
+          <a href="/medications/"><NavIcon name="medications" />Medications</a>
+          <a href="/documents/"><NavIcon name="documents" />Documents</a>
+          <a href="/treatments/"><NavIcon name="treatments" />Treatments</a>
         </nav>
       </aside>
 
