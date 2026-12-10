@@ -77,10 +77,10 @@ const NAV_ITEMS = [
 ];
 
 const QUICK_ACTIONS = [
-  { label: "Add Patient", icon: "🐶", href: "/patients" },
-  { label: "New Appointment", icon: "📅", href: "/appointments" },
-  { label: "New Visit", icon: "🩺", href: "/visits" },
-  { label: "New Receipt", icon: "🧾", href: "/receipts" },
+  { label: "Add Patient", icon: <PawIcon />, href: "/patients" },
+  { label: "New Appointment", icon: <CalendarIcon />, href: "/appointments" },
+  { label: "New Visit", icon: <StethoscopeIcon />, href: "/visits" },
+  { label: "New Receipt", icon: <ReceiptIcon />, href: "/receipts" },
 ];
 
 function parseDay(value: string | null): Date | null {
@@ -196,6 +196,28 @@ function BanknoteIcon() {
       <circle cx="12" cy="12" r="3.2" />
       <circle cx="6" cy="9.5" r="0.9" fill="currentColor" stroke="none" />
       <circle cx="18" cy="14.5" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function StethoscopeIcon() {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M6 4.5V3M14 4.5V3" />
+      <path d="M6 4.5v3a4 4 0 0 0 8 0v-3" />
+      <path d="M10 11.5v2a5 5 0 0 0 5 5h1.4" />
+      <circle cx="17.6" cy="19" r="2.4" />
     </svg>
   );
 }
@@ -565,14 +587,17 @@ export default function DoctorDashboard() {
           gap:8px;
           padding:9px 16px;
           border-radius:999px;
-          background:rgba(0,0,0,.88);
-          color:#fff;
+          background:rgba(255,255,255,.92);
+          border:1px solid rgba(0,0,0,.16);
+          color:#111;
           text-decoration:none;
           font-weight:700;
           font-size:14px;
-          transition:transform .16s ease,background .16s ease;
+          box-shadow:0 6px 16px rgba(0,0,0,.08);
+          transition:transform .16s ease,background .16s ease,color .16s ease;
         }
-        .doctor-dashboard .quick-action:hover{transform:translateY(-2px);background:#111}
+        .doctor-dashboard .quick-action svg{display:block;width:18px;height:18px}
+        .doctor-dashboard .quick-action:hover{transform:translateY(-2px);background:#111;color:#fff}
 
         .doctor-dashboard .stats-grid{
           display:grid;
@@ -766,7 +791,7 @@ export default function DoctorDashboard() {
 
       <aside className="sidebar" id="doctor-sidebar">
         <SidebarBrand />
-        <h2>VMS Doctor Panel🩺</h2>
+        <h2>VMS Doctor Panel</h2>
         <nav className="nav" aria-label="Doctor panel">
           {NAV_ITEMS.map((item) => (
             <Link
