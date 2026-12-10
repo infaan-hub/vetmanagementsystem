@@ -5,6 +5,7 @@ import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
 
 export default function Appointments() {
@@ -22,6 +23,7 @@ export default function Appointments() {
 
   const role = typeof window !== "undefined" ? getRole() : "customer";
   const isDoctor = role === "doctor";
+  const isAdmin = role === "admin";
 
   useEffect(() => {
     loadClients();
@@ -204,6 +206,9 @@ export default function Appointments() {
         }
       `}</style>
 
+      {isAdmin ? (
+        <AdminSidebar variant="sidebar" activeHref="/admin/appointments" />
+      ) : (
       <aside className="sidebar">
         <SidebarBrand />
         <h2>{isDoctor ? "VMS Doctor Panel" : "VMS Customer Panel"}</h2>
@@ -235,6 +240,7 @@ export default function Appointments() {
           <a className="logout-btn" href={isDoctor ? "/logout?role=doctor" : "/logout?role=customer"}>Logout</a>
         </div>
       </aside>
+      )}
 
       <main className="main">
         <section className="hero">

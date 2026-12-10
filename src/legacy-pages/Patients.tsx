@@ -6,6 +6,7 @@ import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
 
 export default function Patients() {
@@ -34,6 +35,7 @@ export default function Patients() {
   // Doctors use this page read-only: no "current client" scoping, all patients.
   const role = typeof window !== "undefined" ? getRole() : "customer";
   const isDoctor = role === "doctor";
+  const isAdmin = role === "admin";
 
   useEffect(() => {
     initPage();
@@ -356,6 +358,9 @@ export default function Patients() {
     <div className="crud-page">
       <style>{crudThemeStyles}</style>
       <div className="crud-shell">
+      {isAdmin ? (
+        <AdminSidebar variant="crud-sidebar" activeHref="/admin/patients" />
+      ) : (
       <aside className="crud-sidebar">
         <SidebarBrand />
         <h2>{isDoctor ? "VMS Doctor Panel" : "VMS Customer Panel"}</h2>
@@ -387,6 +392,7 @@ export default function Patients() {
           <a className="logout-btn" href={isDoctor ? "/logout?role=doctor" : "/logout?role=customer"}>Logout</a>
         </div>
       </aside>
+      )}
       <main className="crud-main">
       <div className="crud-content">
       <h1>Patients 🐾</h1>

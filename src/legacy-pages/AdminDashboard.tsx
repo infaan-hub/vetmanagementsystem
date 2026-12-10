@@ -8,20 +8,17 @@ import NavIcon from "@/components/NavIcons";
 
 const NAV_ITEMS = [
   { label: "Admin Dashboard", icon: "dashboard", href: "/admin/dashboard" },
-  { label: "Overview", icon: "overview", href: "/overview" },
-  { label: "Doctor Dashboard", icon: "dashboard", href: "/doctor-dashboard" },
-  { label: "Customer Dashboard", icon: "dashboard", href: "/customer-dashboard" },
-  { label: "Patients", icon: "patients", href: "/patients" },
-  { label: "Appointments", icon: "appointments", href: "/appointments" },
-  { label: "Clients", icon: "clients", href: "/clients" },
-  { label: "Visits", icon: "visits", href: "/visits" },
-  { label: "Treatments", icon: "treatments", href: "/treatments" },
-  { label: "Allergies", icon: "allergies", href: "/allergies" },
-  { label: "Vitals", icon: "vitals", href: "/vitals" },
-  { label: "Medical Notes", icon: "medical-notes", href: "/medical-notes" },
-  { label: "Medications", icon: "medications", href: "/medications" },
-  { label: "Documents", icon: "documents", href: "/documents" },
-  { label: "Receipts", icon: "receipts", href: "/receipts" },
+  { label: "Patients", icon: "patients", href: "/admin/patients" },
+  { label: "Appointments", icon: "appointments", href: "/admin/appointments" },
+  { label: "Clients", icon: "clients", href: "/admin/clients" },
+  { label: "Visits", icon: "visits", href: "/admin/visits" },
+  { label: "Treatments", icon: "treatments", href: "/admin/treatments" },
+  { label: "Allergies", icon: "allergies", href: "/admin/allergies" },
+  { label: "Vitals", icon: "vitals", href: "/admin/vitals" },
+  { label: "Medical Notes", icon: "medical-notes", href: "/admin/medical-notes" },
+  { label: "Medications", icon: "medications", href: "/admin/medications" },
+  { label: "Documents", icon: "documents", href: "/admin/documents" },
+  { label: "Receipts", icon: "receipts", href: "/admin/receipts" },
 ];
 
 type Counts = {
@@ -77,10 +74,10 @@ export default function AdminDashboard() {
   }
 
   const stats = [
-    { label: "Patients", icon: "patients", href: "/patients", value: counts.patients, sub: "Registered pets" },
-    { label: "Appointments", icon: "appointments", href: "/appointments", value: counts.appointments, sub: "Booked visits" },
-    { label: "Receipts", icon: "receipts", href: "/receipts", value: counts.receipts, sub: "Issued to clients" },
-    { label: "Revenue", icon: "receipts", href: "/receipts", value: counts.revenue, sub: "Total billed" },
+    { label: "Patients", icon: "patients", href: "/admin/patients", value: counts.patients, sub: "Registered pets" },
+    { label: "Appointments", icon: "appointments", href: "/admin/appointments", value: counts.appointments, sub: "Booked visits" },
+    { label: "Receipts", icon: "receipts", href: "/admin/receipts", value: counts.receipts, sub: "Issued to clients" },
+    { label: "Revenue", icon: "receipts", href: "/admin/receipts", value: counts.revenue, sub: "Total billed" },
   ];
 
   return (

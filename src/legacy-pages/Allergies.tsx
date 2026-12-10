@@ -5,8 +5,11 @@ import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
+import { getRole } from "@/utils/auth";
 
 export default function Allergies() {
+  const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const [patients, setPatients] = useState<any[]>([]);
   const [allergies, setAllergies] = useState<any[]>([]);
   const [form, setForm] = useState({
@@ -139,6 +142,9 @@ export default function Allergies() {
           color:#fff;
         }
       `}</style>
+      {isAdmin ? (
+        <AdminSidebar variant="sidebar" activeHref="/admin/allergies" />
+      ) : (
       <aside className="sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
@@ -161,6 +167,7 @@ export default function Allergies() {
           <a className="logout-btn" href="/logout?role=doctor">Logout</a>
         </div>
       </aside>
+      )}
 
       <main className="main">
         <div className="card">

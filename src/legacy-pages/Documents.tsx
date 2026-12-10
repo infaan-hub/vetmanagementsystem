@@ -7,8 +7,11 @@ import { generatePatientReportPdf, loadPatientReportData } from "@/utils/patient
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
+import { getRole } from "@/utils/auth";
 
 export default function Documents() {
+  const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const fileRef = useRef<any>(null);
   const [patients, setPatients] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
@@ -163,6 +166,9 @@ export default function Documents() {
     <div className="crud-page">
       <style>{crudThemeStyles}</style>
       <div className="crud-shell">
+      {isAdmin ? (
+        <AdminSidebar variant="crud-sidebar" activeHref="/admin/documents" />
+      ) : (
       <aside className="crud-sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
@@ -185,6 +191,7 @@ export default function Documents() {
           <a className="logout-btn" href="/logout?role=doctor">Logout</a>
         </div>
       </aside>
+      )}
       <main className="crud-main">
       <div className="crud-content">
       <h1>Documents 🐾</h1>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
+import { getRole } from "@/utils/auth";
 
 const NAV_ITEMS = [
   { label: "Dashboard", icon: "dashboard", href: "/doctor-dashboard" },
@@ -23,6 +25,7 @@ const NAV_ITEMS = [
 ];
 
 export default function Clients() {
+  const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const [clients, setClients] = useState<any[]>([]);
 
   useEffect(() => {
@@ -48,6 +51,9 @@ export default function Clients() {
         .card{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
       `}</style>
 
+      {isAdmin ? (
+        <AdminSidebar variant="sidebar" activeHref="/admin/clients" />
+      ) : (
       <aside className="sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
@@ -69,6 +75,7 @@ export default function Clients() {
           <a className="logout-btn" href="/logout?role=doctor">Logout</a>
         </div>
       </aside>
+      )}
 
       <main className="main">
         <div className="card">

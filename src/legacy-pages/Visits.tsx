@@ -6,8 +6,11 @@ import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
+import { getRole } from "@/utils/auth";
 
 export default function Visits() {
+  const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const [patients, setPatients] = useState<any[]>([]);
   const [vets, setVets] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
@@ -151,6 +154,9 @@ export default function Visits() {
     <div className="crud-page">
       <style>{crudThemeStyles}</style>
       <div className="crud-shell">
+      {isAdmin ? (
+        <AdminSidebar variant="crud-sidebar" activeHref="/admin/visits" />
+      ) : (
       <aside className="crud-sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
@@ -173,6 +179,7 @@ export default function Visits() {
           <a className="logout-btn" href="/logout?role=doctor">Logout</a>
         </div>
       </aside>
+      )}
       <main className="crud-main">
       <div className="crud-content">
       <h1>Visits 🐾</h1>

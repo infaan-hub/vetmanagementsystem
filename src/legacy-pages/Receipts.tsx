@@ -5,8 +5,11 @@ import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
+import AdminSidebar from "@/components/AdminSidebar";
+import { getRole } from "@/utils/auth";
 
 export default function Receipts() {
+  const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const [receipts, setReceipts] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
@@ -183,6 +186,9 @@ export default function Receipts() {
         }
       `}</style>
 
+      {isAdmin ? (
+        <AdminSidebar variant="sidebar" activeHref="/admin/receipts" />
+      ) : (
       <aside className="sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
@@ -205,6 +211,7 @@ export default function Receipts() {
           <a className="logout-btn" href="/logout?role=doctor">Logout</a>
         </div>
       </aside>
+      )}
 
       <main className="main">
         <section className="hero">
