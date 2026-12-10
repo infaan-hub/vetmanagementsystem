@@ -657,6 +657,7 @@ export default function DoctorDashboard() {
         .doctor-dashboard .stat-label{
           font-size:11px;font-weight:800;letter-spacing:1.4px;
           text-transform:uppercase;color:#111;
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
         }
         .doctor-dashboard .stat-sub{
           font-size:12px;color:#666;
@@ -691,7 +692,7 @@ export default function DoctorDashboard() {
 
         .doctor-dashboard .stat-foot{
           display:flex;justify-content:space-between;gap:10px;
-          border-top:1px solid rgba(0,0,0,.07);padding-top:12px;
+          border-top:1px solid rgba(0,0,0,.07);padding-top:12px;margin-top:auto;
           font-size:11px;color:#777;
         }
         .doctor-dashboard .stat-foot span:last-child{color:#444;font-weight:600}
@@ -776,9 +777,27 @@ export default function DoctorDashboard() {
           .doctor-dashboard .panel-wide{grid-column:auto}
         }
         @media (max-width:719px){
-          .doctor-dashboard .stats-grid{grid-template-columns:1fr}
-          .doctor-dashboard .bars{height:56px}
-          .doctor-dashboard .stat-value{font-size:22px}
+          /* Phones: 2 cards per row, compact (not thin/tall). !important to
+             override the global <=540px single-column stats rule. */
+          .doctor-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+          .doctor-dashboard .stat-box{gap:10px;padding:12px;border-radius:14px}
+          .doctor-dashboard .stat-icon{width:28px;height:28px;border-radius:8px}
+          .doctor-dashboard .stat-icon svg{width:15px;height:15px}
+          .doctor-dashboard .stat-label{font-size:10px;letter-spacing:.8px}
+          .doctor-dashboard .stat-sub{display:none}
+          .doctor-dashboard .stat-value{font-size:20px}
+          .doctor-dashboard .stat-graph{min-height:0}
+          .doctor-dashboard .bars{height:44px;gap:5px}
+          .doctor-dashboard .bar-labels{gap:5px;margin-top:5px}
+          .doctor-dashboard .bar-labels span{font-size:9px}
+          .doctor-dashboard .stat-foot{padding-top:8px;font-size:9.5px}
+        }
+        @media (max-width:400px){
+          .doctor-dashboard .stat-box{padding:10px;gap:8px}
+          .doctor-dashboard .stat-icon{display:none}
+          .doctor-dashboard .bars{gap:4px}
+          .doctor-dashboard .bar-labels{gap:4px}
+          .doctor-dashboard .stat-foot{font-size:9px}
         }
         @media (prefers-reduced-motion: reduce){
           .doctor-dashboard *,
