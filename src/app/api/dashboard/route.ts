@@ -3,30 +3,29 @@ import { getUserFromRequest } from "@/lib/auth";
 import { clientForUser } from "@/lib/resources";
 import { detailError, handleError, iso, isoDate, json } from "@/lib/http";
 
-// Calendar months for the dashboard graphs: the current month plus the
-// five before it, oldest first.
-const SERIES_MONTHS = 6;
-
-function monthWindow() {
+// Daily series for the current calendar month: one bucket per day
+// (labelled by day-of-month), oldest first.
+function currentMonthWindow() {
   const now = new Date();
-  const first = new Date(now.getFullYear(), now.getMonth() - (SERIES_MONTHS - 1), 1);
-  const buckets: Date[] = [];
-  for (let i = 0; i < SERIES_MONTHS; i += 1) {
-    buckets.push(new Date(first.getFullYear(), first.getMonth() + i, 1));
-  }
-  const labels = buckets.map((d) => d.toLocaleString("en", { month: "short" }));
-  return { first, labels };
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const labels = Array.from({ length: days }, (_, i) => String(i + 1));
+  return { first, days, labels, year: now.getFullYear(), month: now.getMonth() };
 }
 
-function bucketIndex(first: Date, date: Date): number {
-  return (date.getFullYear() - first.getFullYear()) * 12 + (date.getMonth() - first.getMonth());
+type MonthWindow = ReturnType<typeof currentMonthWindow>;
+
+function dayIndex(win: MonthWindow, date: Date): number {
+  return date.getFullYear() === win.year && date.getMonth() === win.month
+    ? date.getDate() - 1
+    : -1;
 }
 
-function countSeries(first: Date, dates: Date[]): number[] {
-  const values = Array.from({ length: SERIES_MONTHS }, () => 0);
+function countSeries(win: MonthWindow, dates: Date[]): number[] {
+  const values = Array.from({ length: win.days }, () => 0);
   for (const d of dates) {
-    const i = bucketIndex(first, d);
-    if (i >= 0 && i < SERIES_MONTHS) values[i] += 1;
+    const i = dayIndex(win, d);
+    if (i >= 0 && i < win.days) values[i] += 1;
   }
   return values;
 }
@@ -39,7 +38,9 @@ export async function GET(req: Request) {
       // One cheap aggregate query set instead of downloading whole tables:
       // counts for the KPIs plus the small, DB-sorted lists the doctor
       // dashboard shows (upcoming appointments, recent visits, follow-ups).
-      const { first: windowStart, labels: monthLabels } = monthWindow();
+      const monthWin = currentMonthWindow();
+      const windowStart = monthWin.first;
+      const monthLabels = monthWin.labels;
       const [
         patientsCount,
         appointmentsCount,
@@ -82,13 +83,13 @@ export async function GET(req: Request) {
       const total = receipts.reduce((s, r) => s + Number(r.amount), 0);
 
       const receiptsSeries = countSeries(
-        windowStart,
+        monthWin,
         receipts.map((r) => new Date(r.date))
       );
-      const revenueSeries = Array.from({ length: SERIES_MONTHS }, () => 0);
+      const revenueSeries = Array.from({ length: monthWin.days }, () => 0);
       for (const r of receipts) {
-        const i = bucketIndex(windowStart, new Date(r.date));
-        if (i >= 0 && i < SERIES_MONTHS) revenueSeries[i] += Number(r.amount);
+        const i = dayIndex(monthWin, new Date(r.date));
+        if (i >= 0 && i < monthWin.days) revenueSeries[i] += Number(r.amount);
       }
 
       return json({
@@ -98,8 +99,8 @@ export async function GET(req: Request) {
         receipts_count: receipts.length,
         receipts_total: total || 0,
         series_labels: monthLabels,
-        patients_series: countSeries(windowStart, patientDates.map((p) => p.createdAt)),
-        appointments_series: countSeries(windowStart, appointmentDates.map((a) => a.date)),
+        patients_series: countSeries(monthWin, patientDates.map((p) => p.createdAt)),
+        appointments_series: countSeries(monthWin, appointmentDates.map((a) => a.date)),
         receipts_series: receiptsSeries,
         revenue_series: revenueSeries,
         upcoming_appointments: upcoming.map((a) => ({

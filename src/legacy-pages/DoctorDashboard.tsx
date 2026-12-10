@@ -201,7 +201,7 @@ function BanknoteIcon() {
 }
 
 // Stat card: small neutral icon, label and total up top, then a plain
-// 6-month bar graph of the real series (latest month highlighted). No
+// daily bar graph for the current month (today highlighted). No
 // count-up or decorative animation — the graph carries the data.
 function StatCard({
   label,
@@ -225,9 +225,12 @@ function StatCard({
   error: string;
 }) {
   const numericValue = !loading && !error && value !== null && value !== undefined ? value : null;
-  const values = series ?? [];
+  // Month-to-date only: drop future days so the graph ends at today.
+  const todayIndex = new Date().getDate() - 1;
+  const values = (series ?? []).slice(0, todayIndex + 1);
   const max = values.reduce((m, v) => Math.max(m, v), 0);
   const lastIndex = values.length - 1;
+  const monthName = new Date().toLocaleString(undefined, { month: "long" });
   const state = loading ? "loading" : error ? "error" : numericValue === null ? "empty" : "ready";
 
   const ariaLabel = loading
@@ -262,8 +265,12 @@ function StatCard({
       {loading ? (
         <div className="stat-graph is-skeleton" aria-hidden="true">
           <div className="bars">
-            {[38, 62, 48, 74, 56, 84].map((h, i) => (
-              <span key={i} className="bar-skel" style={{ height: `${h}%` }} />
+            {Array.from({ length: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() }, (_, i) => (
+              <span
+                key={i}
+                className="bar-skel"
+                style={{ height: `${[38, 62, 48, 74, 56, 84, 44][i % 7]}%` }}
+              />
             ))}
           </div>
         </div>
@@ -290,7 +297,7 @@ function StatCard({
           <div className="bar-labels">
             {values.map((_, i) => (
               <span key={i} className={i === lastIndex ? "is-last" : undefined}>
-                {seriesLabels[i] ?? ""}
+                {i % 7 === 0 || i === lastIndex ? (seriesLabels[i] ?? "") : ""}
               </span>
             ))}
           </div>
@@ -299,7 +306,7 @@ function StatCard({
 
       <div className="stat-foot">
         <span>
-          {!loading && !error && max === 0 ? "No activity in this period" : "Last 6 months"}
+          {!loading && !error && max === 0 ? "No activity this month" : `${monthName} · by day`}
         </span>
         {!loading && !error && max > 0 && <span>Peak {formatStat(max)}</span>}
       </div>
@@ -673,7 +680,7 @@ export default function DoctorDashboard() {
         .doctor-dashboard .stat-graph-empty{align-items:center;justify-content:center}
         .doctor-dashboard .stat-graph-empty span{font-size:12px;color:#888}
         .doctor-dashboard .bars{
-          display:flex;align-items:flex-end;gap:8px;height:64px;
+          display:flex;align-items:flex-end;gap:2px;height:64px;
           border-bottom:1px solid rgba(0,0,0,.14);
         }
         .doctor-dashboard .stat-graph.is-skeleton .bars{border-bottom-color:transparent}
@@ -683,7 +690,7 @@ export default function DoctorDashboard() {
         }
         .doctor-dashboard .bar.is-last{background:#c81e1e}
         .doctor-dashboard .bar-skel{flex:1;border-radius:3px 3px 0 0;background:rgba(0,0,0,.08)}
-        .doctor-dashboard .bar-labels{display:flex;gap:8px;margin-top:7px}
+        .doctor-dashboard .bar-labels{display:flex;gap:2px;margin-top:7px}
         .doctor-dashboard .bar-labels span{
           flex:1;text-align:center;font-size:10px;color:#888;min-width:0;
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -787,16 +794,16 @@ export default function DoctorDashboard() {
           .doctor-dashboard .stat-sub{display:none}
           .doctor-dashboard .stat-value{font-size:20px}
           .doctor-dashboard .stat-graph{min-height:0}
-          .doctor-dashboard .bars{height:44px;gap:5px}
-          .doctor-dashboard .bar-labels{gap:5px;margin-top:5px}
+          .doctor-dashboard .bars{height:44px;gap:1px}
+          .doctor-dashboard .bar-labels{gap:1px;margin-top:5px}
           .doctor-dashboard .bar-labels span{font-size:9px}
           .doctor-dashboard .stat-foot{padding-top:8px;font-size:9.5px}
         }
         @media (max-width:400px){
           .doctor-dashboard .stat-box{padding:10px;gap:8px}
           .doctor-dashboard .stat-icon{display:none}
-          .doctor-dashboard .bars{gap:4px}
-          .doctor-dashboard .bar-labels{gap:4px}
+          .doctor-dashboard .bars{gap:1px}
+          .doctor-dashboard .bar-labels{gap:1px}
           .doctor-dashboard .stat-foot{font-size:9px}
         }
         @media (prefers-reduced-motion: reduce){
