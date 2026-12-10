@@ -14,6 +14,7 @@ export default function Patients() {
   const latestPhotoTokenRef = useRef(0);
   const [patients, setPatients] = useState<any[]>([]);
   const [currentClient, setCurrentClient] = useState<any>(null);
+  const [clients, setClients] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
   const [loadingClient, setLoadingClient] = useState(true);
@@ -36,6 +37,7 @@ export default function Patients() {
   const role = typeof window !== "undefined" ? getRole() : "customer";
   const isDoctor = role === "doctor";
   const isAdmin = role === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
 
   useEffect(() => {
     initPage();
@@ -56,7 +58,7 @@ export default function Patients() {
   async function loadPatients(clientOverride = null) {
     try {
       const activeClient = clientOverride || currentClient;
-      const activeClientId = isDoctor
+      const activeClientId = isDoctor || isAdmin
         ? ""
         : String(
             activeClient?.id ??
@@ -89,7 +91,15 @@ export default function Patients() {
 
   async function loadCurrentClient() {
     setLoadingClient(true);
-    if (isDoctor) {
+    if (isDoctor || isAdmin) {
+      if (isAdmin) {
+        try {
+          const res = await API.get("/clients/");
+          setClients(toList(res.data));
+        } catch (_err) {
+          setClients([]);
+        }
+      }
       setCurrentClient(null);
       setLoadingClient(false);
       return null;
@@ -272,6 +282,7 @@ export default function Patients() {
   }
 
   function startEdit(p) {
+    setShowRegisterForm(true);
     setEditingId(p.id);
     setForm({
       name: p.name || "",
@@ -302,13 +313,14 @@ export default function Patients() {
   async function handleSubmit(e) {
     e.preventDefault();
     const activeClientId = String(
-      currentClient?.id ??
-      currentClient?.client_id ??
-      localStorage.getItem("client_id") ??
+      form.client ||
+      currentClient?.id ||
+      currentClient?.client_id ||
+      localStorage.getItem("client_id") ||
       ""
     );
     if (!form.name || !form.species || !form.gender || !activeClientId) {
-      setStatus("Name, species, gender and logged customer are required. Please login again.");
+      setStatus("Name, species, gender and customer are required.");
       return;
     }
     const fd = new FormData();
@@ -395,9 +407,29 @@ export default function Patients() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      <h1>Patients 🐾</h1>
+      <div style={{ marginBottom: 12 }}>
+        <button
+          type="button"
+          onClick={() => setShowRegisterForm((v) => !v)}
+          aria-expanded={showRegisterForm}
+          style={{
+            width: "auto",
+            padding: "8px 14px",
+            borderRadius: 999,
+            background: "#fff",
+            border: "1px solid rgba(0,0,0,.2)",
+            color: "#111",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          {showRegisterForm ? "Hide form" : "+ Register Patient"}
+        </button>
+      </div>
       <p className="page-desc">Complete patient profiles, photos, and care details in one place.</p>
+      {showRegisterForm && (
       <form onSubmit={handleSubmit}>
+        <h2 style={{ gridColumn: "1 / -1", margin: "0 0 4px", fontSize: 20 }}>Patients</h2>
         <label htmlFor="patient-name">Name</label>
         <input
           id="patient-name"
@@ -466,7 +498,23 @@ export default function Patients() {
           placeholder="Weight kg"
           autoComplete="off"
         />
-        <label htmlFor="customer-display">Customer</label>
+        <label htmlFor={isAdmin ? "patient-client" : "customer-display"}>Customer</label>
+        {isAdmin ? (
+          <select
+            id="patient-client"
+            name="client"
+            value={form.client}
+            onChange={handleChange}
+            required
+          >
+            <option value="">Select customer</option>
+            {clients.map((c: any) => (
+              <option key={c.id} value={c.id}>
+                {c.full_name || c.username || c.id}
+              </option>
+            ))}
+          </select>
+        ) : (
         <input
           id="customer-display"
           name="customer_display"
@@ -480,6 +528,7 @@ export default function Patients() {
           autoComplete="name"
           readOnly
         />
+        )}
         <label htmlFor="patient-photo">Patient Photo</label>
         <input
           id="patient-photo"
@@ -493,11 +542,12 @@ export default function Patients() {
         {photoPreviewUrl ? (
           <img className="patient-photo" src={photoPreviewUrl} alt="Selected patient" />
         ) : null}
-        <button type="submit" disabled={loadingClient || !currentClient}>
+        <button type="submit" disabled={loadingClient || (isAdmin ? !form.client : !currentClient)}>
           {editingId ? "Update Patient" : "Add Patient"}
         </button>
         {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
+      )}
       <p className="status-msg">{status}</p>
       <div className="crud-list">
         {patients.map((p) => (
