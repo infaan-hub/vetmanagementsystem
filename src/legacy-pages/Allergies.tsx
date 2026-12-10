@@ -172,9 +172,9 @@ export default function Allergies() {
       )}
 
       <main className="main">
+        {showRegisterForm && (
         <div className="card">
-          {showRegisterForm && (
-      <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit}>
             <div className="grid">
               <div>
                 <label>Patient</label>
@@ -208,10 +208,10 @@ export default function Allergies() {
               </button>
               {editingId ? <button className="action-btn" type="button" onClick={clearForm}>Cancel</button> : null}
             </div>
-            </form>
-          )}
-          {status ? <p>{status}</p> : null}
+          </form>
         </div>
+        )}
+        {status ? <p style={{ margin: "8px 2px 0", fontWeight: 700 }}>{status}</p> : null}
 
               <section
         style={{
