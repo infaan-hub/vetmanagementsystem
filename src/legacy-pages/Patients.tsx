@@ -407,26 +407,6 @@ export default function Patients() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      <div style={{ marginBottom: 12 }}>
-        <button
-          type="button"
-          onClick={() => setShowRegisterForm((v) => !v)}
-          aria-expanded={showRegisterForm}
-          style={{
-            width: "auto",
-            padding: "8px 14px",
-            borderRadius: 999,
-            background: "#fff",
-            border: "1px solid rgba(0,0,0,.2)",
-            color: "#111",
-            fontWeight: 700,
-            cursor: "pointer",
-          }}
-        >
-          {showRegisterForm ? "Hide form" : "+ Register Patient"}
-        </button>
-      </div>
-      <p className="page-desc">Complete patient profiles, photos, and care details in one place.</p>
       {showRegisterForm && (
       <form onSubmit={handleSubmit}>
         <label htmlFor="patient-name">Name</label>
@@ -559,7 +539,36 @@ export default function Patients() {
           marginTop: 14,
         }}
       >
-        <h2 style={{ margin: "0 0 12px", fontSize: 20 }}>Patients 🐾</h2>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 12,
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 20 }}>Patients 🐾</h2>
+          <button
+            type="button"
+            onClick={() => setShowRegisterForm((v) => !v)}
+            aria-expanded={showRegisterForm}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {showRegisterForm ? "Hide form" : "+ Register Patient"}
+          </button>
+        </div>
         {patients.length === 0 ? (
           <p style={{ margin: 0, color: "#555" }}>No patients yet.</p>
         ) : null}
