@@ -103,8 +103,88 @@ function formatStat(value: number): string {
   return Math.round(value).toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 
-// The heartbeat stat card: pulsing ring + ECG wave + count-up, as on the
-// original dashboard. Speed reacts to the value, but stays in a calm range.
+// Line icons for the stat cards (stroke = currentColor, kept in the
+// black/red palette instead of full-colour emoji).
+function PawIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <ellipse cx="5" cy="11" rx="1.7" ry="2.6" fill="currentColor" transform="rotate(-18 5 11)" />
+      <ellipse cx="9.2" cy="7.8" rx="1.8" ry="2.8" fill="currentColor" transform="rotate(-6 9.2 7.8)" />
+      <ellipse cx="14.8" cy="7.8" rx="1.8" ry="2.8" fill="currentColor" transform="rotate(6 14.8 7.8)" />
+      <ellipse cx="19" cy="11" rx="1.7" ry="2.6" fill="currentColor" transform="rotate(18 19 11)" />
+      <ellipse cx="12" cy="17" rx="5.2" ry="4.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3.5" y="5" width="17" height="16" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+      <circle cx="8" cy="14.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="14.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function ReceiptIcon() {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4L10 21l-2-1.4L6 21z" />
+      <path d="M9 8h6M9 12h6" />
+    </svg>
+  );
+}
+
+function BanknoteIcon() {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+      <circle cx="12" cy="12" r="3.2" />
+      <circle cx="6" cy="9.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="14.5" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+// Premium clinical monitor card: dark tile, white circle with a pulsing red
+// ring, animated ECG graph strip and a count-up (0 -> value). Beat speed
+// reacts to the value (55-100 BPM, capped so revenue does not strobe).
 function HeartbeatStat({
   label,
   icon,
@@ -113,17 +193,20 @@ function HeartbeatStat({
   sub,
   loading,
   error,
+  delay = 0,
 }: {
   label: string;
-  icon: string;
+  icon: React.ReactNode;
   href: string;
   value: number | null | undefined;
   sub: string;
   loading: boolean;
   error: string;
+  delay?: number;
 }) {
   const [display, setDisplay] = useState(0);
   const numericValue = !loading && !error && value !== null && value !== undefined ? value : null;
+  const status = loading ? "loading" : error ? "error" : numericValue === null ? "empty" : "ready";
 
   useEffect(() => {
     if (numericValue === null) {
@@ -138,10 +221,10 @@ function HeartbeatStat({
       return;
     }
     let frame = 0;
-    const duration = 800;
-    const startedAt = performance.now();
+    const duration = 950;
+    const startedAt = performance.now() + delay;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - startedAt) / duration);
+      const t = Math.min(1, Math.max(0, (now - startedAt) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       setDisplay(numericValue * eased);
       if (t < 1) frame = requestAnimationFrame(tick);
@@ -149,7 +232,7 @@ function HeartbeatStat({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [numericValue]);
+  }, [numericValue, delay]);
 
   // 55-100 BPM mapped logarithmically from the count, so big revenue totals
   // do not turn the cards into a strobe.
@@ -162,45 +245,89 @@ function HeartbeatStat({
 
   const ariaLabel =
     numericValue !== null
-      ? `${label}: ${formatStat(numericValue)}. ${sub}`
-      : `${label}. ${sub}`;
+      ? `${label}: ${formatStat(numericValue)}. ${sub}. Pulse ${Math.round(bpm)} BPM.`
+      : `${label} unavailable. ${sub}`;
+
+  const liveLabel =
+    status === "ready" ? "LIVE" : status === "loading" ? "SYNC" : status === "error" ? "NO DATA" : "EMPTY";
+
+  const footLabel =
+    status === "ready"
+      ? "Total recorded"
+      : status === "loading"
+        ? "Syncing"
+        : status === "error"
+          ? "Data unavailable"
+          : "No records yet";
+
+  const ecgPath =
+    "M0 34 H30 L40 34 48 16 56 48 64 34 H96 L106 34 114 12 122 52 130 34 H162 L172 34 180 18 188 46 196 34 H228 L238 34 246 12 254 52 262 34 H294 L304 34 312 20 320 34";
 
   return (
     <Link
       href={href}
       className="stat-box"
+      data-state={status}
       style={{ "--beat-speed": beatSpeed } as React.CSSProperties}
       aria-label={ariaLabel}
     >
+      <span className="stat-sheen" aria-hidden="true" />
+
       <div className="stat-head">
         <span className="stat-icon" aria-hidden="true">
           {icon}
         </span>
-        <span className="stat-label">{label}</span>
+        <span className="stat-titlewrap">
+          <span className="stat-label">{label}</span>
+          <span className="stat-sub">{sub}</span>
+        </span>
+        <span className={`stat-live is-${status}`} aria-hidden="true">
+          <span className="stat-live-dot" />
+          {liveLabel}
+        </span>
       </div>
 
       <div className="heart" aria-hidden="true">
-        <div className="heart-circle">
-          {loading ? (
-            <span className="skeleton skeleton-value" />
-          ) : numericValue !== null ? (
-            <span className="heart-value">{formatStat(display)}</span>
-          ) : (
-            <span className="heart-value">—</span>
-          )}
-        </div>
+        <span className="heart-wrap">
+          <span className="heart-orbit" />
+          <span className="heart-circle">
+            {loading ? (
+              <span className="skeleton skeleton-value" />
+            ) : numericValue !== null ? (
+              <span className="heart-value">{formatStat(display)}</span>
+            ) : (
+              <span className="heart-value heart-value-empty">—</span>
+            )}
+          </span>
+        </span>
       </div>
 
-      <div className="wave" aria-hidden="true">
-        <svg viewBox="0 0 300 40" preserveAspectRatio="none">
+      <div className="ecg-graph" aria-hidden="true">
+        <span className="ecg-lead">LEAD II</span>
+        <span className="ecg-bpm">
+          {numericValue !== null ? Math.round(bpm) : "--"}
+          <small>BPM</small>
+        </span>
+        <svg viewBox="0 0 320 64" preserveAspectRatio="none" focusable="false">
+          <path className="ecg-baseline" d="M0 34 H320" vectorEffect="non-scaling-stroke" />
+          <path className="ecg-area" d={`${ecgPath} L320 64 L0 64 Z`} />
           <path
             className="ecg"
-            d="M0 20 L30 20 L40 10 L50 30 L60 20 L90 20 L100 10 L110 30 L120 20 L300 20"
+            d={ecgPath}
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
         </svg>
+        <span className="ecg-scan" />
       </div>
 
-      <span className="stat-sub">{sub}</span>
+      <div className="stat-foot" aria-hidden="true">
+        <span>{footLabel}</span>
+        <span className="stat-cta">
+          Open <span className="stat-arrow">→</span>
+        </span>
+      </div>
     </Link>
   );
 }
@@ -307,28 +434,28 @@ export default function DoctorDashboard() {
   const kpis = [
     {
       label: "Patients",
-      icon: "🐶",
+      icon: <PawIcon />,
       href: "/patients",
       value: data?.patients_count,
       sub: "Registered pets",
     },
     {
       label: "Appointments",
-      icon: "📅",
+      icon: <CalendarIcon />,
       href: "/appointments",
       value: data?.appointments_count,
       sub: "Booked visits",
     },
     {
       label: "Receipts",
-      icon: "🧾",
+      icon: <ReceiptIcon />,
       href: "/receipts",
       value: data?.receipts_count,
       sub: "Issued to clients",
     },
     {
       label: "Revenue",
-      icon: "💰",
+      icon: <BanknoteIcon />,
       href: "/receipts",
       value: data?.receipts_total,
       sub: "Total billed",
@@ -509,108 +636,240 @@ export default function DoctorDashboard() {
         }
         .doctor-dashboard .quick-action:hover{transform:translateY(-2px);background:#111}
 
+        .doctor-dashboard .stats-title{
+          display:flex;
+          align-items:flex-end;
+          justify-content:space-between;
+          gap:16px;
+          flex-wrap:wrap;
+        }
+        .doctor-dashboard .stats-title-main{display:flex;gap:12px;align-items:flex-start}
+        .doctor-dashboard .stats-title-mark{
+          width:4px;height:36px;border-radius:999px;
+          background:linear-gradient(#ff3b30,#6d0d08);
+          margin-top:2px;flex-shrink:0;
+        }
+        .doctor-dashboard .stats-title h2{
+          margin:0;font-size:15px;font-weight:800;letter-spacing:2.2px;
+          text-transform:uppercase;color:#111;
+        }
+        .doctor-dashboard .stats-title p{margin:3px 0 0;font-size:12.5px;color:#555}
+        .doctor-dashboard .stats-title-chip{
+          font-size:9.5px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
+          color:#a1140d;border:1px solid rgba(229,57,53,.35);
+          background:rgba(229,57,53,.08);border-radius:999px;padding:6px 11px;
+        }
+
         .doctor-dashboard .stats-grid{
           display:grid;
           grid-template-columns:repeat(4,minmax(0,1fr));
-          gap:16px;
+          gap:20px;
         }
         .doctor-dashboard .stat-box{
+          position:relative;
+          overflow:hidden;
           display:flex;
           flex-direction:column;
-          gap:8px;
-          background:rgba(255,255,255,.72);
-          border:1px solid rgba(255,255,255,.65);
-          border-radius:16px;
-          padding:18px;
-          box-shadow:0 10px 24px rgba(0,0,0,.1);
+          background:
+            radial-gradient(320px 180px at 85% -20%,rgba(229,57,53,.38),transparent 60%),
+            radial-gradient(260px 210px at -10% 110%,rgba(229,57,53,.14),transparent 55%),
+            linear-gradient(165deg,#17171b 0%,#0a0a0c 52%,#121216 100%);
+          border:1px solid rgba(255,255,255,.13);
+          border-radius:20px;
+          padding:20px 20px 14px;
+          box-shadow:0 22px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08);
           text-decoration:none;
-          color:inherit;
-          text-align:center;
-          transition:transform .16s ease,box-shadow .16s ease;
+          color:#fff;
+          transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+        }
+        .doctor-dashboard .stat-box::before{
+          content:"";
+          position:absolute;top:0;left:20px;right:20px;height:2px;
+          background:linear-gradient(90deg,transparent,#ff3b30,transparent);
+          opacity:.85;z-index:2;
+        }
+        .doctor-dashboard .stat-box>*{position:relative;z-index:1}
+        .doctor-dashboard .stat-box>.stat-sheen{
+          position:absolute;top:-25%;bottom:-25%;left:0;width:45%;z-index:0;
+          background:linear-gradient(105deg,transparent,rgba(255,255,255,.09),transparent);
+          transform:skewX(-18deg) translateX(-180%);
+          transition:transform .7s ease;pointer-events:none;
         }
         .doctor-dashboard .stat-box:hover{
-          transform:translateY(-3px);
-          box-shadow:0 14px 28px rgba(0,0,0,.16);
+          transform:translateY(-4px);
+          border-color:rgba(255,92,82,.55);
+          box-shadow:0 28px 52px rgba(0,0,0,.45),0 0 0 1px rgba(229,57,53,.18),inset 0 1px 0 rgba(255,255,255,.1);
         }
-        .doctor-dashboard .stat-head{display:flex;align-items:center;gap:10px;text-align:left}
+        .doctor-dashboard .stat-box:hover>.stat-sheen{transform:skewX(-18deg) translateX(430%)}
+        .doctor-dashboard .stat-box:focus-visible{outline:3px solid #ff3b30;outline-offset:3px}
+        .doctor-dashboard .stat-box[data-state="error"]{border-color:rgba(255,92,82,.6)}
+        .doctor-dashboard .stat-box[data-state="loading"] .ecg-graph,
+        .doctor-dashboard .stat-box[data-state="error"] .ecg-graph{opacity:.45}
+
+        .doctor-dashboard .stat-head{display:flex;align-items:center;gap:12px}
         .doctor-dashboard .stat-icon{
-          width:38px;
-          height:38px;
-          border-radius:12px;
-          background:#111;
-          color:#fff;
-          display:grid;
-          place-items:center;
-          font-size:18px;
-          flex-shrink:0;
+          width:44px;height:44px;border-radius:14px;flex-shrink:0;
+          display:grid;place-items:center;color:#ff5a52;
+          background:linear-gradient(160deg,rgba(229,57,53,.3),rgba(229,57,53,.07));
+          border:1px solid rgba(255,92,82,.45);
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 18px rgba(0,0,0,.35);
+        }
+        .doctor-dashboard .stat-icon svg{display:block}
+        .doctor-dashboard .stat-titlewrap{
+          display:flex;flex-direction:column;gap:2px;min-width:0;margin-right:auto;
         }
         .doctor-dashboard .stat-label{
-          font-size:12px;
-          font-weight:800;
-          letter-spacing:.8px;
-          text-transform:uppercase;
-          color:#333;
+          font-size:12px;font-weight:800;letter-spacing:1.8px;
+          text-transform:uppercase;color:#fff;
         }
-        .doctor-dashboard .heart{display:flex;justify-content:center;padding:10px 0 0}
+        .doctor-dashboard .stat-sub{
+          font-size:12px;color:#9c9ca6;
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+        }
+        .doctor-dashboard .stat-live{
+          display:inline-flex;align-items:center;gap:6px;flex-shrink:0;
+          font-size:9px;font-weight:800;letter-spacing:1.6px;color:#ff8a80;
+          border:1px solid rgba(255,92,82,.4);background:rgba(229,57,53,.12);
+          border-radius:999px;padding:5px 9px;
+        }
+        .doctor-dashboard .stat-live-dot{
+          width:6px;height:6px;border-radius:50%;background:#ff3b30;
+          animation:ddLiveDot var(--beat-speed,1.1s) ease-out infinite;
+        }
+        .doctor-dashboard .stat-live.is-loading,
+        .doctor-dashboard .stat-live.is-error,
+        .doctor-dashboard .stat-live.is-empty{
+          color:#a8a8b2;border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.05);
+        }
+        .doctor-dashboard .stat-live.is-loading .stat-live-dot,
+        .doctor-dashboard .stat-live.is-error .stat-live-dot,
+        .doctor-dashboard .stat-live.is-empty .stat-live-dot{
+          background:#8b8b94;animation:none;
+        }
+        @keyframes ddLiveDot{
+          0%{box-shadow:0 0 0 0 rgba(255,59,48,.5)}
+          70%{box-shadow:0 0 0 7px rgba(255,59,48,0)}
+          100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}
+        }
+        .doctor-dashboard .heart{display:flex;justify-content:center;padding:24px 0 6px}
+        .doctor-dashboard .heart-wrap{position:relative;display:block}
+        .doctor-dashboard .heart-orbit{
+          position:absolute;inset:-15px;border-radius:50%;
+          border:1px dashed rgba(255,255,255,.22);
+          animation:ddSpin 26s linear infinite;
+        }
+        .doctor-dashboard .heart-orbit::before{
+          content:"";position:absolute;top:-3px;left:50%;
+          width:6px;height:6px;margin-left:-3px;border-radius:50%;
+          background:#ff3b30;box-shadow:0 0 8px rgba(255,59,48,.9);
+        }
+        @keyframes ddSpin{to{transform:rotate(360deg)}}
         .doctor-dashboard .heart-circle{
           position:relative;
-          width:120px;
-          height:120px;
+          width:124px;height:124px;
           border-radius:50%;
-          background:#fff;
-          display:flex;
-          align-items:center;
-          justify-content:center;
-          box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);
+          background:radial-gradient(circle at 32% 28%,#ffffff,#e9e9ee 74%);
+          border:1px solid rgba(255,255,255,.7);
+          display:flex;align-items:center;justify-content:center;
+          box-shadow:0 20px 38px rgba(0,0,0,.55),inset 0 -10px 18px rgba(0,0,0,.1),inset 0 2px 3px #fff;
           animation:ddBeat var(--beat-speed,1.1s) infinite ease-in-out;
         }
         .doctor-dashboard .heart-circle::before{
           content:"";
-          position:absolute;
-          inset:-10px;
-          border-radius:50%;
-          border:3px solid rgba(229,57,53,.6);
-          filter:drop-shadow(0 0 6px rgba(229,57,53,.75));
+          position:absolute;inset:-9px;border-radius:50%;
+          border:2px solid rgba(255,59,48,.75);
+          filter:drop-shadow(0 0 7px rgba(255,59,48,.8));
           animation:ddPulse var(--beat-speed,1.1s) infinite;
         }
-        .doctor-dashboard .heart-value{
-          font-size:clamp(16px,1.7vw,26px);
-          font-weight:800;
-          letter-spacing:-.5px;
-          line-height:1;
-          max-width:102px;
-          overflow:hidden;
-          text-overflow:ellipsis;
-          white-space:nowrap;
+        .doctor-dashboard .heart-circle::after{
+          content:"";
+          position:absolute;inset:7px;border-radius:50%;
+          border:1px solid rgba(0,0,0,.08);pointer-events:none;
         }
+        .doctor-dashboard .heart-value{
+          color:#0b0b0d;
+          font-size:clamp(17px,1.8vw,28px);
+          font-weight:800;letter-spacing:-.5px;line-height:1;
+          font-variant-numeric:tabular-nums;
+          max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+        }
+        .doctor-dashboard .heart-value-empty{color:#8b8b94}
         .doctor-dashboard .heart-circle .skeleton-value{width:56px;height:22px}
-        .doctor-dashboard .wave{margin:4px auto 0;width:100%;max-width:220px;height:34px;overflow:hidden}
-        .doctor-dashboard .wave svg{display:block;width:200%;height:34px}
+
+        .doctor-dashboard .ecg-graph{
+          position:relative;margin:16px -20px 0;height:74px;overflow:hidden;
+          border-top:1px solid rgba(255,255,255,.09);
+          background:
+            linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
+            linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px),
+            linear-gradient(180deg,rgba(255,255,255,.025),rgba(0,0,0,.25));
+          background-size:22px 18px,22px 18px,100% 100%;
+        }
+        .doctor-dashboard .ecg-graph svg{
+          position:absolute;inset:16px 0 4px;width:100%;height:calc(100% - 20px);
+          overflow:visible;
+        }
+        .doctor-dashboard .ecg-lead{
+          position:absolute;top:8px;left:14px;z-index:2;
+          font-size:8.5px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.42);
+        }
+        .doctor-dashboard .ecg-bpm{
+          position:absolute;top:5px;right:14px;z-index:2;
+          font-size:15px;font-weight:800;color:#ff5147;letter-spacing:.4px;
+          font-variant-numeric:tabular-nums;
+        }
+        .doctor-dashboard .ecg-bpm small{
+          font-size:8px;font-weight:800;letter-spacing:1.4px;margin-left:4px;
+          color:rgba(255,138,128,.85);
+        }
+        .doctor-dashboard .ecg-scan{
+          position:absolute;top:0;bottom:0;left:0;width:26%;z-index:1;pointer-events:none;
+          background:linear-gradient(90deg,transparent,rgba(255,59,48,.14),transparent);
+          transform:translateX(-120%);
+          animation:ddScan var(--beat-speed,1.1s) linear infinite;
+        }
+        @keyframes ddScan{
+          from{transform:translateX(-120%)}
+          to{transform:translateX(470%)}
+        }
+        .doctor-dashboard .ecg-area{fill:rgba(229,57,53,.13)}
+        .doctor-dashboard .ecg-baseline{
+          fill:none;stroke:rgba(255,255,255,.14);stroke-width:1;stroke-dasharray:2 6;
+        }
         .doctor-dashboard .ecg{
-          fill:none;
-          stroke:#e53935;
-          stroke-width:3;
-          stroke-linejoin:round;
+          fill:none;stroke:#ff3b30;stroke-width:2.6;
           stroke-dasharray:240;
-          filter:drop-shadow(0 0 5px rgba(229,57,53,.65));
+          filter:drop-shadow(0 0 5px rgba(255,59,48,.7));
           animation:ddEcgMove var(--beat-speed,1.1s) linear infinite;
         }
+        .doctor-dashboard .stat-box:hover .ecg{stroke:#ff6a61}
         @keyframes ddBeat{
           0%{transform:scale(1)}
-          30%{transform:scale(1.06)}
-          60%{transform:scale(.97)}
+          30%{transform:scale(1.05)}
+          60%{transform:scale(.98)}
           100%{transform:scale(1)}
         }
         @keyframes ddPulse{
-          0%{opacity:.75;transform:scale(.92)}
-          70%{opacity:0;transform:scale(1.22)}
+          0%{opacity:.8;transform:scale(.93)}
+          70%{opacity:0;transform:scale(1.2)}
           100%{opacity:0}
         }
         @keyframes ddEcgMove{
           from{stroke-dashoffset:0}
           to{stroke-dashoffset:-240}
         }
-        .doctor-dashboard .stat-sub{font-size:13px;color:#555}
+
+        .doctor-dashboard .stat-foot{
+          display:flex;align-items:center;justify-content:space-between;gap:12px;
+          margin-top:12px;
+          font-size:9.5px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
+          color:#8e8e98;
+        }
+        .doctor-dashboard .stat-cta{color:#ff6a61;display:inline-flex;align-items:center;gap:6px}
+        .doctor-dashboard .stat-arrow{
+          display:inline-block;transition:transform .18s ease;
+        }
+        .doctor-dashboard .stat-box:hover .stat-arrow{transform:translateX(3px)}
 
         .doctor-dashboard .skeleton{
           display:inline-block;
@@ -693,7 +952,10 @@ export default function DoctorDashboard() {
         }
         @media (max-width:719px){
           .doctor-dashboard .stats-grid{grid-template-columns:1fr}
+          .doctor-dashboard .stat-box{padding:18px 16px 12px}
+          .doctor-dashboard .ecg-graph{margin-left:-16px;margin-right:-16px}
           .doctor-dashboard .heart-circle{width:96px;height:96px}
+          .doctor-dashboard .heart-value{max-width:82px;font-size:20px}
         }
         @media (prefers-reduced-motion: reduce){
           .doctor-dashboard *,
@@ -781,8 +1043,21 @@ export default function DoctorDashboard() {
             ))}
           </div>
 
+          <div className="stats-title">
+            <div className="stats-title-main">
+              <span className="stats-title-mark" aria-hidden="true" />
+              <div>
+                <h2>Clinic pulse</h2>
+                <p>Live operational totals — select a card to open the module.</p>
+              </div>
+            </div>
+            <span className="stats-title-chip" aria-hidden="true">
+              Real-time overview
+            </span>
+          </div>
+
           <div className="stats-grid">
-            {kpis.map((kpi) => (
+            {kpis.map((kpi, index) => (
               <HeartbeatStat
                 key={kpi.label}
                 label={kpi.label}
@@ -792,6 +1067,7 @@ export default function DoctorDashboard() {
                 sub={kpi.sub}
                 loading={loading}
                 error={error}
+                delay={index * 130}
               />
             ))}
           </div>
