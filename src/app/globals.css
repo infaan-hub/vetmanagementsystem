@@ -1,9 +1,6 @@
 html {
   min-height: 100%;
   background-color: #111;
-  /* Always reserve the scrollbar gutter so vw-based sizes and the
-     right edge of the layout don't shift when the scrollbar appears. */
-  scrollbar-gutter: stable;
 }
 
 body {
@@ -21,6 +18,18 @@ body {
   background-attachment: fixed;
   min-height: 100vh;
   min-height: 100dvh;
+}
+
+/* No visible scrollbars anywhere (content still scrolls via wheel/touch/keys) */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .page-desc {
