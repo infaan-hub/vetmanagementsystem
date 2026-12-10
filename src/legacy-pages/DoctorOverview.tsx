@@ -174,13 +174,6 @@ body{
   border:1px solid rgba(0,0,0,.15);
   min-width:260px;
 }
-.clear-btn{
-  padding:10px 14px;
-  border-radius:12px;
-  border:1px solid rgba(0,0,0,.15);
-  background:rgba(255,255,255,.65);
-  cursor:pointer;
-}
       `}</style>
 
       <aside className="sidebar">
@@ -209,8 +202,6 @@ body{
       </aside>
 
       <main className="main">
-        <p className="page-desc">Key clinical insights and next actions at a glance.</p>
-
         <section className="content">
           <div className="filters">
             <label style={{ fontWeight: 700 }}>Client:</label>
@@ -222,9 +213,6 @@ body{
                 </option>
               ))}
             </select>
-            <button className="clear-btn" onClick={() => setSelectedClientId("")}>
-              Clear
-            </button>
           </div>
 
           <div className="section-tabs">
