@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
@@ -319,9 +319,8 @@ export default function DoctorDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profile, setProfile] = useState({ username: "Doctor", email: "" });
-  const profileRef = useRef<HTMLDivElement | null>(null);
 
   // Read profile after mount instead of during render.
   useEffect(() => {
@@ -369,42 +368,6 @@ export default function DoctorDashboard() {
       cancelled = true;
     };
   }, [reloadKey]);
-
-  // Close the profile menu on outside click or Escape.
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onPointerDown(e: MouseEvent) {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
-
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 18) return "Good afternoon";
-    return "Good evening";
-  }, []);
-
-  const todayLabel = useMemo(
-    () =>
-      new Date().toLocaleDateString(undefined, {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-      }),
-    []
-  );
 
   const startOfToday = useMemo(() => {
     const d = new Date();
@@ -454,7 +417,7 @@ export default function DoctorDashboard() {
   ];
 
   return (
-    <div className="layout doctor-dashboard">
+    <div className={`layout doctor-dashboard${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <style>{`
         .doctor-dashboard{
           --glass-bg: rgba(255,255,255,.72);
@@ -477,6 +440,8 @@ export default function DoctorDashboard() {
         .doctor-dashboard .sidebar{
           width:clamp(220px,24vw,260px);
           flex-shrink:0;
+          display:flex;
+          flex-direction:column;
           position:sticky;
           top:24px;
           height:calc(100vh - 48px);
@@ -513,57 +478,39 @@ export default function DoctorDashboard() {
           gap:20px;
         }
 
-        .doctor-dashboard .topbar{
-          background:var(--glass-bg);
-          backdrop-filter:blur(14px);
-          box-shadow:var(--glass-shadow);
-          border-radius:18px;
-          padding:18px 22px;
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          gap:16px;
-          flex-wrap:wrap;
-          position:relative;
-          z-index:1000;
-        }
-        .doctor-dashboard .topbar h1{margin:0;font-size:22px;line-height:1.25}
-        .doctor-dashboard .topbar .sub{margin:4px 0 0;font-size:13px;color:#444}
+        .doctor-dashboard.sidebar-collapsed .sidebar{display:none}
 
-        .doctor-dashboard .profile{position:relative}
-        .doctor-dashboard .profile-btn{
-          display:flex;
-          align-items:center;
-          gap:8px;
-          padding:8px 14px;
-          border-radius:999px;
-          background:rgba(255,255,255,.55)!important;
+        .doctor-dashboard .dash-toolbar{display:flex;align-items:center}
+        .doctor-dashboard .sidebar-toggle{
+          width:44px;height:44px;border-radius:12px;
+          display:grid;place-items:center;cursor:pointer;
+          background:rgba(255,255,255,.72)!important;
           border:1px solid rgba(0,0,0,.15)!important;
           color:#111!important;
-          font-weight:700;
-          font-size:14px;
-          cursor:pointer;
+          box-shadow:var(--glass-shadow);
+          backdrop-filter:blur(14px);
+          transition:background .16s ease,color .16s ease;
         }
-        .doctor-dashboard .profile-btn:hover{
+        .doctor-dashboard .sidebar-toggle:hover{
           background:rgba(0,0,0,.85)!important;
           border-color:rgba(0,0,0,.85)!important;
           color:#fff!important;
         }
-        .doctor-dashboard .profile-menu{
-          position:absolute;
-          right:0;
-          top:calc(100% + 10px);
-          width:260px;
-          background:var(--glass-bg);
-          backdrop-filter:blur(14px);
-          box-shadow:var(--glass-shadow);
-          border-radius:16px;
-          padding:14px;
-          display:none;
-          z-index:9999;
+        .doctor-dashboard .sidebar-toggle .hamburger{display:grid;gap:5px}
+        .doctor-dashboard .sidebar-toggle .hamburger-bar{
+          display:block;width:22px;height:2px;border-radius:2px;background:currentColor;
         }
-        .doctor-dashboard .profile-menu.show{display:block}
-        .doctor-dashboard .profile-menu p{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere}
+
+        .doctor-dashboard .sidebar-profile{
+          margin-top:auto;padding-top:16px;
+          border-top:1px solid rgba(0,0,0,.1);
+        }
+        .doctor-dashboard .sidebar-profile-name{
+          margin:0;font-size:14px;font-weight:800;color:#111;overflow-wrap:anywhere;
+        }
+        .doctor-dashboard .sidebar-profile-email{
+          margin:2px 0 12px;font-size:12px;color:#555;overflow-wrap:anywhere;
+        }
         .doctor-dashboard .logout-btn{
           width:100%;
           padding:10px;
@@ -774,12 +721,13 @@ export default function DoctorDashboard() {
           .doctor-dashboard{padding:16px;gap:16px}
           .doctor-dashboard .sidebar{top:16px;height:calc(100vh - 32px)}
           .doctor-dashboard .content{padding:16px}
-          .doctor-dashboard .topbar{padding:16px}
         }
         @media (max-width:1199px){
           .doctor-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
         }
         @media (max-width:900px){
+          /* Global fixed hamburger (MobileSidebarControl) handles the drawer. */
+          .doctor-dashboard .dash-toolbar{display:none}
           .doctor-dashboard .dash-grid{grid-template-columns:1fr}
           .doctor-dashboard .panel-wide{grid-column:auto}
         }
@@ -816,7 +764,7 @@ export default function DoctorDashboard() {
         }
       `}</style>
 
-      <aside className="sidebar">
+      <aside className="sidebar" id="doctor-sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel🩺</h2>
         <nav className="nav" aria-label="Doctor panel">
@@ -830,44 +778,33 @@ export default function DoctorDashboard() {
             </Link>
           ))}
         </nav>
+
+        <div className="sidebar-profile">
+          <p className="sidebar-profile-name">Dr. {displayName}</p>
+          <p className="sidebar-profile-email">{profile.email}</p>
+          <button type="button" className="logout-btn" onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
       </aside>
 
       <main className="main">
-        <header className="topbar">
-          <div>
-            <h1>
-              {greeting}, Dr. {displayName}
-            </h1>
-            <p className="sub">{todayLabel} · Here&apos;s what&apos;s happening at the clinic.</p>
-          </div>
-
-          <div className="profile" ref={profileRef}>
-            <button
-              type="button"
-              className="profile-btn"
-              id="profileBtn"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-controls="doctor-profile-menu"
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              Dr. {displayName} ▼
-            </button>
-
-            <div
-              className={`profile-menu ${menuOpen ? "show" : ""}`}
-              id="doctor-profile-menu"
-            >
-              <p>
-                <strong>{displayName}</strong>
-              </p>
-              <p>Email: {profile.email}</p>
-              <button type="button" className="logout-btn" onClick={handleLogout}>
-                Logout
-              </button>
-            </div>
-          </div>
-        </header>
+        <div className="dash-toolbar">
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-label={sidebarCollapsed ? "Open sidebar" : "Close sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="doctor-sidebar"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+          >
+            <span className="hamburger" aria-hidden="true">
+              <span className="hamburger-bar" />
+              <span className="hamburger-bar" />
+              <span className="hamburger-bar" />
+            </span>
+          </button>
+        </div>
 
         <section className="content" aria-busy={loading}>
           {error && (
