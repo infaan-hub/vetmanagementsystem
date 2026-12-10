@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
 import { generatePatientReportPdf, loadPatientReportData } from "@/utils/patientReportPdf";
+import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
@@ -149,11 +150,12 @@ body{
 
       <aside className="sidebar">
         <SidebarBrand />
-        <nav className="nav">
-          <a href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
-          <a className="active" href="/overview"><NavIcon name="overview" />Overview</a>
-          <a href="/appointments"><NavIcon name="appointments" />Appointment</a>
-          <a href="/patients"><NavIcon name="patients" />Patients</a>
+        <h2>VMS Customer Panel</h2>
+        <nav className="nav" aria-label="Customer panel">
+          <Link href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+          <Link href="/overview" className="active" aria-current="page"><NavIcon name="overview" />Overview</Link>
+          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/patients"><NavIcon name="patients" />Patients</Link>
         </nav>
       </aside>
 

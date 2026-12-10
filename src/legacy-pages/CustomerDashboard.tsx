@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API from "@/lib/api";
 import { logout } from "@/utils/auth";
+import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
@@ -380,12 +381,12 @@ body{
 
       <aside className="sidebar">
         <SidebarBrand />
-        <h2>VMS Customer panel🐾</h2>
-        <nav className="nav">
-          <a className="active" href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
-          <a href="/appointments"><NavIcon name="appointments" />Appointments</a>
-          <a href="/patients"><NavIcon name="patients" />Patients</a>
-          <a href="/overview"><NavIcon name="overview" />Overview</a>
+        <h2>VMS Customer Panel</h2>
+        <nav className="nav" aria-label="Customer panel">
+          <Link href="/customer-dashboard" className="active" aria-current="page"><NavIcon name="dashboard" />Dashboard</Link>
+          <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/patients"><NavIcon name="patients" />Patients</Link>
         </nav>
       </aside>
 

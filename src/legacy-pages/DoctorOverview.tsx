@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import API from "@/lib/api";
+import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
@@ -193,17 +194,21 @@ body{
 
       <aside className="sidebar">
         <SidebarBrand />
-        <h2>🩺 VMS Overview</h2>
-        <nav className="nav">
-          <a href="/doctor"><NavIcon name="dashboard" />Dashboard</a>
-          <a className="active" href="/overview/"><NavIcon name="overview" />Overview</a>
-          <a href="/allergies/"><NavIcon name="allergies" />Allergies</a>
-          <a href="/visits/"><NavIcon name="visits" />Visits</a>
-          <a href="/vitals/"><NavIcon name="vitals" />Vitals</a>
-          <a href="/medical-notes/"><NavIcon name="medical-notes" />Medical Notes</a>
-          <a href="/medications/"><NavIcon name="medications" />Medications</a>
-          <a href="/documents/"><NavIcon name="documents" />Documents</a>
-          <a href="/treatments/"><NavIcon name="treatments" />Treatments</a>
+        <h2>VMS Doctor Panel</h2>
+        <nav className="nav" aria-label="Doctor panel">
+          <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+          <Link href="/overview" className="active" aria-current="page"><NavIcon name="overview" />Overview</Link>
+          <Link href="/patients"><NavIcon name="patients" />Patients</Link>
+          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/clients"><NavIcon name="clients" />Clients</Link>
+          <Link href="/visits"><NavIcon name="visits" />Visits</Link>
+          <Link href="/treatments"><NavIcon name="treatments" />Treatments</Link>
+          <Link href="/allergies"><NavIcon name="allergies" />Allergies</Link>
+          <Link href="/vitals"><NavIcon name="vitals" />Vitals</Link>
+          <Link href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
+          <Link href="/medications"><NavIcon name="medications" />Medications</Link>
+          <Link href="/documents"><NavIcon name="documents" />Documents</Link>
+          <Link href="/receipts"><NavIcon name="receipts" />Receipts</Link>
         </nav>
       </aside>
 

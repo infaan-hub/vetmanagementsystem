@@ -4,6 +4,7 @@
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import { generatePatientReportPdf, loadPatientReportData } from "@/utils/patientReportPdf";
+import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
@@ -165,17 +166,24 @@ export default function Documents() {
       <aside className="crud-sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
-        <nav className="crud-nav">
-          <a href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</a>
-          <a href="/receipts"><NavIcon name="receipts" />Receipts</a>
-          <a href="/visits"><NavIcon name="visits" />Visits</a>
-          <a href="/allergies"><NavIcon name="allergies" />Allergies</a>
-          <a href="/vitals"><NavIcon name="vitals" />Vitals</a>
-          <a href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</a>
-          <a href="/medications"><NavIcon name="medications" />Medications</a>
-          <a className="active" href="/documents"><NavIcon name="documents" />Documents</a>
-          <a href="/treatments"><NavIcon name="treatments" />Treatments</a>
+        <nav className="crud-nav" aria-label="Doctor panel">
+          <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+          <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+          <Link href="/patients"><NavIcon name="patients" />Patients</Link>
+          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/clients"><NavIcon name="clients" />Clients</Link>
+          <Link href="/visits"><NavIcon name="visits" />Visits</Link>
+          <Link href="/treatments"><NavIcon name="treatments" />Treatments</Link>
+          <Link href="/allergies"><NavIcon name="allergies" />Allergies</Link>
+          <Link href="/vitals"><NavIcon name="vitals" />Vitals</Link>
+          <Link href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
+          <Link href="/medications"><NavIcon name="medications" />Medications</Link>
+          <Link href="/documents" className="active" aria-current="page"><NavIcon name="documents" />Documents</Link>
+          <Link href="/receipts"><NavIcon name="receipts" />Receipts</Link>
         </nav>
+        <div className="sidebar-profile">
+          <a className="logout-btn" href="/logout?role=doctor">Logout</a>
+        </div>
       </aside>
       <main className="crud-main">
       <div className="crud-content">

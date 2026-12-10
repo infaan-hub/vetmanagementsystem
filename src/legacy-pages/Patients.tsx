@@ -3,6 +3,7 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
+import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
@@ -346,12 +347,15 @@ export default function Patients() {
       <aside className="crud-sidebar">
         <SidebarBrand />
         <h2>VMS Customer Panel</h2>
-        <nav className="crud-nav">
-          <a href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</a>
-          <a className="active" href="/patients"><NavIcon name="patients" />Patients</a>
-          <a href="/appointments"><NavIcon name="appointments" />Appointments</a>
-          <a href="/overview"><NavIcon name="overview" />Overview</a>
+        <nav className="crud-nav" aria-label="Customer panel">
+          <Link href="/customer-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+          <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/patients" className="active" aria-current="page"><NavIcon name="patients" />Patients</Link>
         </nav>
+        <div className="sidebar-profile">
+          <a className="logout-btn" href="/logout?role=customer">Logout</a>
+        </div>
       </aside>
       <main className="crud-main">
       <div className="crud-content">

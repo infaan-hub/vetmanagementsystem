@@ -119,6 +119,46 @@ input[type="reset"]:disabled {
   flex: none;
 }
 
+/* Sticky sidebars on desktop; footer (profile/logout) pinned to the bottom */
+@media (min-width: 901px) {
+  .sidebar,
+  .crud-sidebar {
+    position: sticky;
+    top: 20px;
+    align-self: flex-start;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+}
+
+.sidebar,
+.crud-sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-profile {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.sidebar-profile .logout-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  background: #e53935;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.sidebar-profile .logout-btn:hover {
+  background: #c62828;
+}
+
 @media (max-width: 900px) {
   .layout {
     flex-direction: column !important;
@@ -136,7 +176,8 @@ input[type="reset"]:disabled {
 
   body.mobile-sidebar-open .sidebar,
   body.mobile-sidebar-open .crud-sidebar {
-    display: block !important;
+    display: flex !important;
+    flex-direction: column;
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;

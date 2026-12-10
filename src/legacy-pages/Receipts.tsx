@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
+import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
@@ -185,12 +186,24 @@ export default function Receipts() {
       <aside className="sidebar">
         <SidebarBrand />
         <h2>VMS Doctor Panel</h2>
-        <nav className="nav">
-          <a href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</a>
-          <a href="/visits"><NavIcon name="visits" />Visits</a>
-          <a className="active" href="/receipts"><NavIcon name="receipts" />Receipts</a>
-          <a href="/overview"><NavIcon name="overview" />Overview</a>
+        <nav className="nav" aria-label="Doctor panel">
+          <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
+          <Link href="/overview"><NavIcon name="overview" />Overview</Link>
+          <Link href="/patients"><NavIcon name="patients" />Patients</Link>
+          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/clients"><NavIcon name="clients" />Clients</Link>
+          <Link href="/visits"><NavIcon name="visits" />Visits</Link>
+          <Link href="/treatments"><NavIcon name="treatments" />Treatments</Link>
+          <Link href="/allergies"><NavIcon name="allergies" />Allergies</Link>
+          <Link href="/vitals"><NavIcon name="vitals" />Vitals</Link>
+          <Link href="/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
+          <Link href="/medications"><NavIcon name="medications" />Medications</Link>
+          <Link href="/documents"><NavIcon name="documents" />Documents</Link>
+          <Link href="/receipts" className="active" aria-current="page"><NavIcon name="receipts" />Receipts</Link>
         </nav>
+        <div className="sidebar-profile">
+          <a className="logout-btn" href="/logout?role=doctor">Logout</a>
+        </div>
       </aside>
 
       <main className="main">
