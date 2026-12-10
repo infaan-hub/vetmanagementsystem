@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { label: "Admin Dashboard", icon: "dashboard", href: "/admin/dashboard" },
   { label: "Patients", icon: "patients", href: "/admin/patients" },
   { label: "Appointments", icon: "appointments", href: "/admin/appointments" },
-  { label: "Clients", icon: "clients", href: "/admin/clients" },
+  { label: "Users", icon: "clients", href: "/admin/users" },
   { label: "Visits", icon: "visits", href: "/admin/visits" },
   { label: "Treatments", icon: "treatments", href: "/admin/treatments" },
   { label: "Allergies", icon: "allergies", href: "/admin/allergies" },
@@ -24,7 +24,7 @@ const NAV_ITEMS = [
 type Counts = {
   patients: number | null;
   appointments: number | null;
-  clients: number | null;
+  users: number | null;
   visits: number | null;
   treatments: number | null;
   allergies: number | null;
@@ -39,7 +39,7 @@ type Counts = {
 const EMPTY_COUNTS: Counts = {
   patients: null,
   appointments: null,
-  clients: null,
+  users: null,
   visits: null,
   treatments: null,
   allergies: null,
@@ -189,7 +189,7 @@ export default function AdminDashboard() {
         setCounts({
           patients: toCountOrNull(d.patients_count),
           appointments: toCountOrNull(d.appointments_count),
-          clients: toCountOrNull(d.clients_count),
+          users: toCountOrNull(d.users_count),
           visits: toCountOrNull(d.visits_count),
           treatments: toCountOrNull(d.treatments_count),
           allergies: toCountOrNull(d.allergies_count),
@@ -204,7 +204,7 @@ export default function AdminDashboard() {
         setSeries({
           patients: toSeries(d.patients_series),
           appointments: toSeries(d.appointments_series),
-          clients: toSeries(d.clients_series),
+          users: toSeries(d.users_series),
           visits: toSeries(d.visits_series),
           treatments: toSeries(d.treatments_series),
           allergies: toSeries(d.allergies_series),
@@ -238,7 +238,7 @@ export default function AdminDashboard() {
   const cards = [
     { label: "Patients", icon: "patients", href: "/admin/patients", sub: "Registered pets", value: counts.patients, seriesKey: "patients" },
     { label: "Appointments", icon: "appointments", href: "/admin/appointments", sub: "Booked visits", value: counts.appointments, seriesKey: "appointments" },
-    { label: "Clients", icon: "clients", href: "/admin/clients", sub: "Registered clients", value: counts.clients, seriesKey: "clients" },
+    { label: "Users", icon: "clients", href: "/admin/users", sub: "Registered users", value: counts.users, seriesKey: "users" },
     { label: "Visits", icon: "visits", href: "/admin/visits", sub: "Recorded visits", value: counts.visits, seriesKey: "visits" },
     { label: "Treatments", icon: "treatments", href: "/admin/treatments", sub: "Treatment plans", value: counts.treatments, seriesKey: "treatments" },
     { label: "Allergies", icon: "allergies", href: "/admin/allergies", sub: "Allergy alerts", value: counts.allergies, seriesKey: "allergies" },

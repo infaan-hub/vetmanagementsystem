@@ -9,7 +9,7 @@ const NAV_ITEMS = [
   { label: "Admin Dashboard", icon: "dashboard", href: "/admin/dashboard" },
   { label: "Patients", icon: "patients", href: "/admin/patients" },
   { label: "Appointments", icon: "appointments", href: "/admin/appointments" },
-  { label: "Clients", icon: "clients", href: "/admin/clients" },
+  { label: "Users", icon: "clients", href: "/admin/users" },
   { label: "Visits", icon: "visits", href: "/admin/visits" },
   { label: "Treatments", icon: "treatments", href: "/admin/treatments" },
   { label: "Allergies", icon: "allergies", href: "/admin/allergies" },

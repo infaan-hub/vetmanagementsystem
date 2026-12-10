@@ -66,6 +66,8 @@ export async function GET(req: Request) {
         medicalNoteDates,
         medicationDates,
         documentDates,
+        usersCount,
+        userDates,
       ] = await Promise.all([
         prisma.patient.count(),
         prisma.appointment.count(),
@@ -137,6 +139,11 @@ export async function GET(req: Request) {
           where: { issuedDate: { gte: windowStart } },
           select: { issuedDate: true },
         }),
+        prisma.user.count(),
+        prisma.user.findMany({
+          where: { createdAt: { gte: windowStart } },
+          select: { createdAt: true },
+        }),
       ]);
       const total = receipts.reduce((s, r) => s + Number(r.amount), 0);
 
@@ -177,6 +184,8 @@ export async function GET(req: Request) {
         medical_notes_series: countSeries(monthWin, medicalNoteDates.map((n) => n.createdAt)),
         medications_series: countSeries(monthWin, medicationDates.map((m) => m.visit.visitDate)),
         documents_series: countSeries(monthWin, documentDates.map((d) => d.issuedDate)),
+        users_count: usersCount,
+        users_series: countSeries(monthWin, userDates.map((u) => u.createdAt)),
         upcoming_appointments: upcoming.map((a) => ({
           id: a.id,
           patient: a.patientId,
