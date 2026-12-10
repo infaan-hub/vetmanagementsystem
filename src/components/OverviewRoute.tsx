@@ -21,13 +21,13 @@ export default function OverviewRoute() {
   }, []);
 
   useEffect(() => {
-    if (mounted && role !== "doctor" && role !== "customer") {
+    if (mounted && role !== "doctor" && role !== "customer" && role !== "admin") {
       router.replace("/home");
     }
   }, [mounted, role, router]);
 
   if (!mounted) return null;
-  if (role === "doctor") return <DoctorOverview />;
+  if (role === "doctor" || role === "admin") return <DoctorOverview />;
   if (role === "customer") return <CustomerOverview />;
   return null;
 }

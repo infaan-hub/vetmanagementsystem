@@ -14,7 +14,8 @@ function secretKey(): Uint8Array {
 
 export type TokenUser = { id: number; username: string; email: string; role: string };
 
-export function roleOf(user: Pick<User, "isStaff">): string {
+export function roleOf(user: Pick<User, "isStaff" | "isSuperuser">): string {
+  if (user.isSuperuser) return "admin";
   return user.isStaff ? "doctor" : "customer";
 }
 

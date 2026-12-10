@@ -25,15 +25,26 @@ export default function PrivateRoute({
 
   useEffect(() => {
     if (!mounted) return;
-    const requiresDoctorOnly = allowedRoles.length === 1 && allowedRoles[0] === "doctor";
-    const loginPath = requiresDoctorOnly ? "/doctor/login" : "/login";
+    const doctorArea = allowedRoles.includes("doctor") && !allowedRoles.includes("customer");
+    const loginPath =
+      allowedRoles.length === 1 && allowedRoles[0] === "admin"
+        ? "/admin/login"
+        : doctorArea
+          ? "/doctor/login"
+          : "/login";
 
     if (!role) {
       router.replace(loginPath);
       return;
     }
     if (!allowedRoles.includes(role)) {
-      router.replace(role === "doctor" ? "/doctor-dashboard" : "/customer-dashboard");
+      router.replace(
+        role === "admin"
+          ? "/admin/dashboard"
+          : role === "doctor"
+            ? "/doctor-dashboard"
+            : "/customer-dashboard"
+      );
     }
   }, [mounted, role, allowedRoles, router]);
 

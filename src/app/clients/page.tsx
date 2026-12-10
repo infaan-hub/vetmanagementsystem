@@ -5,5 +5,5 @@ import PrivateRoute from "@/components/PrivateRoute";
 const Clients = dynamic(() => import("@/legacy-pages/Clients"), { ssr: false });
 
 export default function Page() {
-  return <PrivateRoute allowedRoles={["doctor"]}><Clients /></PrivateRoute>;
+  return <PrivateRoute allowedRoles={["doctor", "admin"]}><Clients /></PrivateRoute>;
 }

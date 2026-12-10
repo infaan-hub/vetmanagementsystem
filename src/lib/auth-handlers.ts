@@ -141,6 +141,49 @@ export async function doctorLogin(req: Request) {
   }
 }
 
+// POST /api/admin/login/ — admin login (username/password from env, default
+// admin / admin@504). Ensures a backing staff+superuser DB user exists so
+// issued tokens and the resource APIs work exactly like a doctor's.
+export async function adminLogin(req: Request) {
+  try {
+    const { fields: f } = await parseBody(req);
+    const username = str(f.username);
+    const password = str(f.password);
+    if (!username || !password) return detailError(400, "Missing username or password");
+
+    const expectedUsername = process.env.ADMIN_USERNAME || "admin";
+    const expectedPassword = process.env.ADMIN_PASSWORD || "admin@504";
+    if (username !== expectedUsername || password !== expectedPassword) {
+      return detailError(401, "Invalid credentials");
+    }
+
+    const email = process.env.ADMIN_EMAIL || "admin@vms.local";
+    const passwordHash = await hashPassword(password);
+    let user = await prisma.user.findUnique({ where: { username: expectedUsername } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          username: expectedUsername,
+          email,
+          password: passwordHash,
+          fullName: "Administrator",
+          isStaff: true,
+          isSuperuser: true,
+          isActive: true,
+        },
+      });
+    } else {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { isStaff: true, isSuperuser: true, isActive: true, password: passwordHash },
+      });
+    }
+    return loginResponse(user);
+  } catch (e) {
+    return handleError(e);
+  }
+}
+
 // POST /api/token/ — SimpleJWT-compatible obtain pair (either role)
 export async function obtainTokenPair(req: Request) {
   try {
