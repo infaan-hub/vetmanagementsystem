@@ -316,20 +316,21 @@ const resources: Record<string, ResourceConfig> = {
     createData: async (user, client, body) => {
       const f = body.fields;
       const patient = await requirePatient(f.patient);
-      const own = requireClient(client);
-      if (!user.isStaff && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
+      const own = user.isStaff ? null : requireClient(client);
+      if (!user.isStaff && own && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
       const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
       if (!date) fail(400, "Appointment date is required");
-      return { patientId: patient.id, clientId: own.id, date, reason: str(f.reason) ?? null };
+      return { patientId: patient.id, clientId: user.isStaff ? patient.clientId : own!.id, date, reason: str(f.reason) ?? null };
     },
     updateData: async (row, user, client, body) => {
       const f = body.fields;
-      const own = requireClient(client);
-      const data: any = { clientId: own.id };
+      const own = user.isStaff ? null : requireClient(client);
+      const data: any = { clientId: own ? own.id : row.clientId };
       if (body.has("patient")) {
         const patient = await requirePatient(f.patient);
-        if (!user.isStaff && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
+        if (!user.isStaff && own && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
         data.patientId = patient.id;
+        if (user.isStaff) data.clientId = patient.clientId;
       }
       const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
       if (date) data.date = date;

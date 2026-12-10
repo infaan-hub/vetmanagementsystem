@@ -24,6 +24,7 @@ export default function Appointments() {
   const role = typeof window !== "undefined" ? getRole() : "customer";
   const isDoctor = role === "doctor";
   const isAdmin = role === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
 
   useEffect(() => {
     loadClients();
@@ -81,6 +82,7 @@ export default function Appointments() {
   }
 
   function startEdit(a) {
+    setShowRegisterForm(true);
     setEditingId(a.id);
     setForm({
       client: String(a.client?.id ?? a.client ?? ""),
@@ -243,11 +245,7 @@ export default function Appointments() {
       )}
 
       <main className="main">
-        <section className="hero">
-          <h1>Appointments 🐾</h1>
-          <p className="page-desc">Plan visits with clarity and minimize wait time.</p>
-        </section>
-
+        {showRegisterForm && (
         <section className="form-card">
           <form onSubmit={handleSubmit}>
             <div className="grid">
@@ -285,10 +283,54 @@ export default function Appointments() {
               {editingId ? <button type="button" className="action-btn" onClick={clearForm}>Cancel</button> : null}
             </div>
           </form>
-          <p className="status">{status}</p>
         </section>
+        )}
+        <p className="status">{status}</p>
 
-        <section className="list">
+        <section
+          style={{
+            background: "rgba(255,255,255,.72)",
+            backdropFilter: "blur(14px)",
+            WebkitBackdropFilter: "blur(14px)",
+            borderRadius: 18,
+            padding: 18,
+            boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              marginBottom: 12,
+            }}
+          >
+            <h2 style={{ margin: 0, fontSize: 20 }}>Appointments 🐾</h2>
+            <button
+              type="button"
+              onClick={() => setShowRegisterForm((v) => !v)}
+              aria-expanded={showRegisterForm}
+              style={{
+                width: "auto",
+                flexShrink: 0,
+                padding: "8px 14px",
+                borderRadius: 999,
+                background: "#fff",
+                border: "1px solid rgba(0,0,0,.2)",
+                color: "#111",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              {showRegisterForm ? "Hide form" : "+ Register Appointment"}
+            </button>
+          </div>
+          {appointments.length === 0 ? (
+            <p style={{ margin: 0, color: "#555" }}>No appointments yet.</p>
+          ) : null}
+          <div className="list">
           {appointments.map((a) => (
             <article key={a.id} className="record-card">
               <strong>{a.patient_name || a.patient}</strong>
@@ -300,6 +342,7 @@ export default function Appointments() {
               </div>
             </article>
           ))}
+          </div>
         </section>
       </main>
     </div>
