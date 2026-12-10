@@ -11,6 +11,7 @@ import { getRole } from "@/utils/auth";
 
 export default function Visits() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [vets, setVets] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
@@ -91,6 +92,7 @@ export default function Visits() {
   }
 
   function startEdit(v) {
+    setShowRegisterForm(true);
     setEditingId(v.id);
     setForm({
       patient: String(v.patient?.id ?? v.patient ?? ""),
@@ -182,8 +184,7 @@ export default function Visits() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      <h1>Visits 🐾</h1>
-      <p className="page-desc">Document every visit with time, status, and notes.</p>
+      {showRegisterForm && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -214,8 +215,53 @@ export default function Visits() {
         <button type="submit">{editingId ? "Update Visit" : "Add Visit"}</button>
         {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
+      )}
       <p className="status-msg">{status}</p>
-      <div>
+      <section
+        style={{
+          background: "rgba(255,255,255,.72)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          borderRadius: 18,
+          padding: 18,
+          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
+          marginTop: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 12,
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 20 }}>Visits 🐾</h2>
+          <button
+            type="button"
+            onClick={() => setShowRegisterForm((v) => !v)}
+            aria-expanded={showRegisterForm}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {showRegisterForm ? "Hide form" : "+ Register Visit"}
+          </button>
+        </div>
+        {visits.length === 0 ? (
+          <p style={{ margin: 0, color: "#555" }}>No visits yet.</p>
+        ) : null}
+      <div className="crud-list">
         {visits.map((v) => (
           <div key={v.id} className="crud-record-card">
             <strong>{v.patient_name || `Patient ${v.patient}`}</strong>
@@ -228,6 +274,7 @@ export default function Visits() {
           </div>
         ))}
       </div>
+      </section>
       </div>
       </main>
       </div>
