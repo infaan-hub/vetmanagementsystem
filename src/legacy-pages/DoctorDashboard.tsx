@@ -63,25 +63,25 @@ function toLabels(value: unknown): string[] {
 
 const NAV_ITEMS = [
   { label: "Dashboard", icon: "dashboard", href: "/doctor-dashboard" },
-  { label: "Overview", icon: "overview", href: "/overview" },
+  { label: "Overview", icon: "overview", href: "/doctor/overview" },
   { label: "Patients", icon: "patients", href: "/patients" },
   { label: "Appointments", icon: "appointments", href: "/appointments" },
-  { label: "Customers", icon: "clients", href: "/clients" },
-  { label: "Visits", icon: "visits", href: "/visits" },
-  { label: "Treatments", icon: "treatments", href: "/treatments" },
-  { label: "Allergies", icon: "allergies", href: "/allergies" },
-  { label: "Vitals", icon: "vitals", href: "/vitals" },
-  { label: "Medical Notes", icon: "medical-notes", href: "/medical-notes" },
-  { label: "Medications", icon: "medications", href: "/medications" },
-  { label: "Documents", icon: "documents", href: "/documents" },
-  { label: "Receipts", icon: "receipts", href: "/receipts" },
+  { label: "Customers", icon: "clients", href: "/doctor/customer" },
+  { label: "Visits", icon: "visits", href: "/doctor/visits" },
+  { label: "Treatments", icon: "treatments", href: "/doctor/treatments" },
+  { label: "Allergies", icon: "allergies", href: "/doctor/allergies" },
+  { label: "Vitals", icon: "vitals", href: "/doctor/vitals" },
+  { label: "Medical Notes", icon: "medical-notes", href: "/doctor/medical-notes" },
+  { label: "Medications", icon: "medications", href: "/doctor/medications" },
+  { label: "Documents", icon: "documents", href: "/doctor/documents" },
+  { label: "Receipts", icon: "receipts", href: "/doctor/receipts" },
 ];
 
 const QUICK_ACTIONS = [
   { label: "Add Patient", icon: <PawIcon />, href: "/patients" },
   { label: "New Appointment", icon: <CalendarIcon />, href: "/appointments" },
-  { label: "New Visit", icon: <StethoscopeIcon />, href: "/visits" },
-  { label: "New Receipt", icon: <ReceiptIcon />, href: "/receipts" },
+  { label: "New Visit", icon: <StethoscopeIcon />, href: "/doctor/visits" },
+  { label: "New Receipt", icon: <ReceiptIcon />, href: "/doctor/receipts" },
 ];
 
 function parseDay(value: string | null): Date | null {
@@ -424,7 +424,7 @@ export default function DoctorDashboard() {
     {
       label: "Receipts",
       icon: <ReceiptIcon />,
-      href: "/receipts",
+      href: "/doctor/receipts",
       value: data?.receipts_count,
       sub: "Issued to clients",
       series: data?.receipts_series,
@@ -432,7 +432,7 @@ export default function DoctorDashboard() {
     {
       label: "Revenue",
       icon: <BanknoteIcon />,
-      href: "/receipts",
+      href: "/doctor/receipts",
       value: data?.receipts_total,
       sub: "Total billed",
       series: data?.revenue_series,

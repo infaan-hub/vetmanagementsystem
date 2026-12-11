@@ -8,18 +8,18 @@ import NavIcon from "@/components/NavIcons";
 
 const NAV_ITEMS = [
   { label: "Dashboard", icon: "dashboard", href: "/doctor-dashboard" },
-  { label: "Overview", icon: "overview", href: "/overview" },
+  { label: "Overview", icon: "overview", href: "/doctor/overview" },
   { label: "Patients", icon: "patients", href: "/patients" },
   { label: "Appointments", icon: "appointments", href: "/appointments" },
-  { label: "Customers", icon: "clients", href: "/clients" },
-  { label: "Visits", icon: "visits", href: "/visits" },
-  { label: "Treatments", icon: "treatments", href: "/treatments" },
-  { label: "Allergies", icon: "allergies", href: "/allergies" },
-  { label: "Vitals", icon: "vitals", href: "/vitals" },
-  { label: "Medical Notes", icon: "medical-notes", href: "/medical-notes" },
-  { label: "Medications", icon: "medications", href: "/medications" },
-  { label: "Documents", icon: "documents", href: "/documents" },
-  { label: "Receipts", icon: "receipts", href: "/receipts" },
+  { label: "Customers", icon: "clients", href: "/doctor/customer" },
+  { label: "Visits", icon: "visits", href: "/doctor/visits" },
+  { label: "Treatments", icon: "treatments", href: "/doctor/treatments" },
+  { label: "Allergies", icon: "allergies", href: "/doctor/allergies" },
+  { label: "Vitals", icon: "vitals", href: "/doctor/vitals" },
+  { label: "Medical Notes", icon: "medical-notes", href: "/doctor/medical-notes" },
+  { label: "Medications", icon: "medications", href: "/doctor/medications" },
+  { label: "Documents", icon: "documents", href: "/doctor/documents" },
+  { label: "Receipts", icon: "receipts", href: "/doctor/receipts" },
 ];
 
 export default function Clients() {
