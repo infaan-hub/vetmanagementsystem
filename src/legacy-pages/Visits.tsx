@@ -341,7 +341,6 @@ export default function Visits() {
       {effectiveShowForm && (
       <form onSubmit={step === 3 ? handleSubmit : step === 2 ? goToAllocation : goToPriority}>
         <h2 style={{ margin: 0, fontSize: 20 }}>{step === 1 ? "Visit Details" : step === 2 ? "Priority & Schedule" : "Allocation & Discharge"}</h2>
-        <p className="status-msg" style={{ margin: 0 }} aria-live="polite">Step {step} of 3{editingId ? " · Editing visit" : ""}</p>
 
         {step === 1 ? (
         <>
