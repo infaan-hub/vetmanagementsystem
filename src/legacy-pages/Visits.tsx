@@ -1,6 +1,6 @@
 "use client";
 
-﻿import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useRef, useState } from "react";
 import API from "@/lib/api";
 import { confirmDialog } from "@/lib/confirm";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
@@ -25,25 +25,50 @@ export default function Visits() {
   const [patients, setPatients] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
-  const [form, setForm] = useState({
-    patient: "",
-    visit_type: "Consultation",
-    visit_source: "",
-    appointment: "",
-    priority: "Normal",
-    visit_date: "",
-    started_at: "",
-    ended_at: "",
-    room: "",
-    location: "",
-    discharge_outcome: "",
-    discharge_instructions: "",
-    next_appointment: "",
-    next_appointment_at: "",
-    receipt_amount: "",
-    receipt_status: "Pending",
+  const [form, setForm] = useState(() => {
+    const defaults = {
+      patient: "",
+      visit_type: "Consultation",
+      visit_source: "",
+      appointment: "",
+      priority: "Normal",
+      visit_date: "",
+      started_at: "",
+      ended_at: "",
+      room: "",
+      location: "",
+      discharge_outcome: "",
+      discharge_instructions: "",
+      next_appointment: "",
+      next_appointment_at: "",
+      receipt_amount: "",
+      receipt_status: "Pending",
+    };
+    // Restore the process draft synchronously on first render so step 2/3
+    // pages are correct immediately (no mount-effect merge race).
+    try {
+      const raw = sessionStorage.getItem("visitProcessDraft");
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d?.form) return { ...defaults, ...d.form };
+      }
+    } catch (_err) {}
+    return defaults;
   });
-  const [editingId, setEditingId] = useState<any>(null);
+  const formRef = useRef(form);
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+  const [editingId, setEditingId] = useState<any>(() => {
+    try {
+      const raw = sessionStorage.getItem("visitProcessDraft");
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d?.editingId) return d.editingId;
+      }
+    } catch (_err) {}
+    return null;
+  });
   const [status, setStatus] = useState("");
   const [visitSearch, setVisitSearch] = useState("");
   const effectiveShowForm = isProcess ? true : showRegisterForm;
@@ -144,11 +169,9 @@ export default function Visits() {
               visit_source: "Appointment",
               appointment: String(a.id ?? apptIdParam),
             };
-            setForm((s) => {
-              const next = { ...s, ...prefill };
-              persistDraft(next, editingId);
-              return next;
-            });
+            const next = { ...formRef.current, ...prefill };
+            setForm(next);
+            persistDraft(next, editingId);
             setStatus("Appointment loaded — set priority and schedule");
             router.push(priorityPath);
           })

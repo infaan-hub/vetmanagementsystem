@@ -104,7 +104,10 @@ const setDateTime = (sel, val) => page.evaluate((s, v) => {
 await seed(docLogin.data, "doctor");
 await page.goto(BASE + "/doctor-dashboard/", { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => (document.body.textContent || "").includes("Today's queue"), { timeout: 20000 }).catch(() => {});
-await page.waitForFunction(() => (document.body.textContent || "").includes("WorkflowPet"), { timeout: 20000 }).catch(() => {});
+await page.waitForFunction(() => (document.body.textContent || "").includes("WorkflowPet"), { timeout: 20000 }).catch(async () => {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => (document.body.textContent || "").includes("WorkflowPet"), { timeout: 20000 });
+});
 const queueText = await page.evaluate(() => document.body.textContent || "");
 check("doctor dashboard: Today's queue shows today's visit with priority/status chip", queueText.includes("Today's queue") && queueText.includes("WorkflowPet") && queueText.includes("Urgent") && queueText.includes("Checked-in"), queueText.slice(0, 200));
 
@@ -112,11 +115,12 @@ check("doctor dashboard: Today's queue shows today's visit with priority/status 
 await page.goto(BASE + "/doctor/overview/", { waitUntil: "domcontentloaded" });
 await page.evaluate(() => { [...document.querySelectorAll("button")].find(b => b.textContent.trim().includes("Appointments"))?.click(); });
 await page.waitForFunction(() => [...document.querySelectorAll("a")].some(a => (a.getAttribute("href") || "").includes("appointment=")), { timeout: 20000 }).catch(() => {});
-const startHref = await page.evaluate(() => [...document.querySelectorAll("a")].find(a => (a.getAttribute("href") || "").includes("appointment="))?.getAttribute("href"));
+const startHref = await page.evaluate((aid) => [...document.querySelectorAll("a")].find(a => (a.getAttribute("href") || "").includes(`appointment=${aid}`))?.getAttribute("href"), apptId);
 check("overview: Start Visit link present", !!startHref && startHref.includes(`/doctor/visits/?appointment=${apptId}`), String(startHref));
 await page.evaluate((href) => { [...document.querySelectorAll("a")].find(a => a.getAttribute("href") === href)?.click(); }, startHref);
 await page.waitForFunction(() => location.pathname.includes("/doctor/visits/priority"), { timeout: 20000 }).catch(() => {});
 check("start visit: lands on priority page prefilled", page.url().includes("/doctor/visits/priority"), page.url());
+await page.waitForFunction((pid) => { try { const d = JSON.parse(sessionStorage.getItem("visitProcessDraft") || "null"); return d?.form?.patient === pid; } catch { return false; } }, { timeout: 30000 }, String(patientId)).catch(() => {});
 
 // 3) Allocation checkout: priority -> allocation -> receipt amount -> save
 await page.waitForSelector('select[name="priority"]', { timeout: 20000 });
@@ -125,7 +129,7 @@ await page.select('select[name="priority"]', "Urgent").catch(() => {});
 await setDateTime('input[name="visit_date"]', "2026-12-11T09:00");
 await setDateTime('input[name="started_at"]', "2026-12-11T09:00");
 await setDateTime('input[name="ended_at"]', "2026-12-11T10:00");
-await page.waitForFunction(() => location.pathname.includes("/doctor/visit/allocation"), { timeout: 15000 }).catch(() => {});
+await page.waitForFunction(() => location.pathname.includes("/doctor/visit/allocation"), { timeout: 60000 });
 await page.type('input[name="room"]', "Room 9");
 await page.type('input[name="location"]', "Ward A");
 await page.select('select[name="discharge_outcome"]', "Completed");
