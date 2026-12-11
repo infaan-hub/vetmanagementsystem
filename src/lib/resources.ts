@@ -304,9 +304,19 @@ const resources: Record<string, ResourceConfig> = {
     owns: (_row, _u, client) => !!client && _row.clientId === client.id,
     createData: async (user, client, body) => {
       const f = body.fields;
-      const clientId = user.isStaff
-        ? (await requireClientRow(f.client)).id
-        : requireClient(client).id;
+      let clientId: number;
+      if (user.isStaff) {
+        clientId = (await requireClientRow(f.client)).id;
+      } else {
+        // Customers without a client profile yet (e.g. legacy accounts):
+        // provision one on first patient creation instead of failing.
+        const own =
+          client ??
+          (await prisma.client.create({
+            data: { userId: user.id, fullName: user.fullName || user.username, phone: user.phone || "" },
+          }));
+        clientId = own.id;
+      }
       const data = await patientFields(body, clientId, true);
       return data;
     },

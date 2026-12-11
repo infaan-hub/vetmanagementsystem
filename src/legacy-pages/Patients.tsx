@@ -95,20 +95,21 @@ export default function Patients() {
   }
 
   function validateStep1(f = form) {
-    if (!f.name) return "Name is required";
-    if (!f.species) return "Species is required";
+    if (!String(f.name || "").trim()) return "Name is required";
+    if (!String(f.species || "").trim()) return "Species is required";
+    if (!String(f.breed || "").trim()) return "Breed is required";
+    if (!String(f.color || "").trim()) return "Color is required";
     return "";
   }
 
-  function goToPhysically(e) {
-    e.preventDefault();
-    const err = validateStep1();
-    if (err) {
-      setStatus(err);
-      return;
-    }
+  // Auto-advance: once Name, Species, Breed, Color and the patient photo
+  // are all filled on the first page, go straight to /patients/physically/
+  // without waiting for a Continue tap.
+  function advanceToPhysically(nextForm = form, nextPhotoDataUrl = photoDataUrl, nextPhotoPreviewUrl = photoPreviewUrl) {
+    if (step !== 1) return;
+    if (validateStep1(nextForm) !== "" || !nextPhotoDataUrl) return;
     setStatus("");
-    persistDraft(form, editingId, photoDataUrl, photoPreviewUrl);
+    persistDraft(nextForm, editingId, nextPhotoDataUrl, nextPhotoPreviewUrl);
     router.push(physicallyPath);
   }
 
@@ -339,11 +340,15 @@ export default function Patients() {
           }
           setPhotoDataUrl(dataUrl);
           setPhotoPreviewUrl(dataUrl);
+          advanceToPhysically(form, dataUrl, dataUrl);
         });
       }
       return;
     }
-    setForm((s) => ({ ...s, [name]: value }));
+    const wasComplete = validateStep1(form) === "" && !!photoDataUrl;
+    const next = { ...form, [name]: value };
+    setForm(next);
+    if (!wasComplete) advanceToPhysically(next, photoDataUrl, photoPreviewUrl);
   }
 
   function clearForm() {
@@ -414,7 +419,11 @@ export default function Patients() {
       localStorage.getItem("client_id") ||
       ""
     );
-    if (!form.name || !form.species || !form.gender || !activeClientId) {
+    // Regular customers don't need a pre-loaded client id: the API provisions
+    // their client profile on first patient creation. Only admin/doctor
+    // flows must pick an explicit customer.
+    const needsClient = isAdmin || isDoctor;
+    if (!form.name || !form.species || !form.gender || (needsClient && !activeClientId)) {
       setStatus("Name, species, gender and customer are required.");
       return;
     }
@@ -513,7 +522,7 @@ export default function Patients() {
       <main className="crud-main">
       <div className="crud-content">
       {effectiveShowForm && (
-      <form onSubmit={step === 2 ? handleSubmit : goToPhysically}>
+      <form onSubmit={step === 2 ? handleSubmit : (e) => e.preventDefault()}>
         {step === 1 ? (
         <>
         <label htmlFor="patient-name">Name</label>
@@ -568,7 +577,6 @@ export default function Patients() {
           <img className="patient-photo" src={photoPreviewUrl} alt="Selected patient" />
         ) : null}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button type="submit">Continue</button>
           {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
         </div>
         </>
@@ -641,7 +649,7 @@ export default function Patients() {
         )}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button type="button" onClick={goBack}>Back</button>
-          <button type="submit" disabled={loadingClient || (isAdmin ? !form.client : !currentClient)}>
+          <button type="submit">
             {editingId ? "Update Patient" : "Add Patient"}
           </button>
           {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
