@@ -5,6 +5,7 @@ import API from "@/lib/api";
 import { logout } from "@/utils/auth";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
+import NotificationBell from "@/components/NotificationBell";
 import NavIcon from "@/components/NavIcons";
 
 export default function CustomerDashboard() {
@@ -391,6 +392,7 @@ body{
       <main className="main">
         <div className="topbar">
           
+          <NotificationBell />
           <div className="profile">
             <div
               className="profile-btn"

@@ -361,6 +361,7 @@ body{
                   <tr>
                     <th>Type</th>
                     <th>Issued Date</th>
+                    <th>Expiry</th>
                     <th>File</th>
                   </tr>
                 </thead>
@@ -370,12 +371,15 @@ body{
                       <tr key={doc.id ?? `doc-${idx}`}>
                         <td>{doc.document_type || doc.title || "-"}</td>
                         <td>{doc.issued_date || "-"}</td>
+                        <td style={{ color: doc.is_expired ? "#b3261e" : doc.days_until_expiry !== null && doc.days_until_expiry !== undefined && doc.days_until_expiry <= 30 ? "#b25f00" : "inherit", fontWeight: doc.is_expired ? 700 : 400 }}>
+                          {doc.expiry_date ? `${doc.expiry_date}${doc.is_expired ? " (Expired)" : doc.days_until_expiry !== null && doc.days_until_expiry !== undefined && doc.days_until_expiry <= 30 ? ` (Due in ${doc.days_until_expiry} days)` : ""}` : "-"}
+                        </td>
                         <td>{doc.file ? <a href={doc.file} target="_blank" rel="noreferrer">View</a> : "-"}</td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={3}>No documents found.</td>
+                      <td colSpan={4}>No documents found.</td>
                     </tr>
                   )}
                 </tbody>

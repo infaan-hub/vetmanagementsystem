@@ -5,12 +5,12 @@ import React, { useEffect, useState } from "react";
 // Global themed confirm dialog (replaces window.confirm). Listens for
 // "vms:confirm-request" events dispatched by confirmDialog() in lib/confirm.
 export default function ConfirmHost() {
-  const [pending, setPending] = useState<{ message: string; resolve: (v: boolean) => void } | null>(null);
+  const [pending, setPending] = useState<{ message: string; resolve: (v: boolean) => void; confirmLabel?: string } | null>(null);
 
   useEffect(() => {
     function onRequest(e: Event) {
-      const detail = (e as CustomEvent).detail as { message: string; resolve: (v: boolean) => void };
-      setPending({ message: detail.message, resolve: detail.resolve });
+      const detail = (e as CustomEvent).detail as { message: string; resolve: (v: boolean) => void; confirmLabel?: string };
+      setPending({ message: detail.message, resolve: detail.resolve, confirmLabel: detail.confirmLabel });
     }
     window.addEventListener("vms:confirm-request", onRequest);
     return () => window.removeEventListener("vms:confirm-request", onRequest);
@@ -100,7 +100,7 @@ export default function ConfirmHost() {
               cursor: "pointer",
             }}
           >
-            Delete
+            {pending.confirmLabel || "Delete"}
           </button>
         </div>
       </div>

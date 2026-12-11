@@ -22,11 +22,14 @@ export default function Documents() {
   const [reportPatientId, setReportPatientId] = useState("");
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [status, setStatus] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [form, setForm] = useState({
     patient: "",
     title: "",
     file: null,
     description: "",
+    expiry_date: "",
   });
 
   useEffect(() => {
@@ -59,9 +62,14 @@ export default function Documents() {
     }
   }
 
-  async function loadDocuments() {
+  async function loadDocuments(termArg: string | null = null, typeArg: string | null = null) {
     try {
-      const res = await API.get("/documents/?include_file=1");
+      const params = new URLSearchParams({ include_file: "1", limit: "200" });
+      const q = (termArg ?? searchTerm).trim();
+      if (q) params.set("search", q);
+      const ty = (typeArg ?? typeFilter).trim();
+      if (ty) params.set("document_type", ty);
+      const res = await API.get(`/documents/?${params.toString()}`);
       setDocuments(toList(res.data));
     } catch (err) {
       console.error(err);
@@ -80,7 +88,7 @@ export default function Documents() {
 
   function clearForm() {
     setEditingId(null);
-    setForm({ patient: "", title: "", file: null, description: "" });
+    setForm({ patient: "", title: "", file: null, description: "", expiry_date: "" });
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -92,6 +100,7 @@ export default function Documents() {
       title: d.title || "",
       file: null,
       description: d.description || "",
+      expiry_date: d.expiry_date || "",
     });
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -120,6 +129,7 @@ export default function Documents() {
     fd.append("patient", form.patient);
     fd.append("title", form.title);
     fd.append("description", form.description || "");
+    fd.append("expiry_date", (form as any).expiry_date || "");
     if (form.file) fd.append("file", form.file);
 
     try {
@@ -220,11 +230,20 @@ export default function Documents() {
           {patients.map((p) => <option key={p.id} value={p.id}>{p.name || p.id}</option>)}
         </select>
         <label>Title</label>
-        <input name="title" value={form.title} onChange={handleChange} placeholder="Title" required />
+        <input name="title" value={form.title} onChange={handleChange} placeholder="Title" required list="document-types" />
+        <datalist id="document-types">
+          <option value="Rabies Certificate" />
+          <option value="Spay/Neuter Certificate" />
+          <option value="Vaccination" />
+          <option value="Referral" />
+          <option value="Other" />
+        </datalist>
         <label>File</label>
         <input ref={fileRef} type="file" name="file" onChange={handleChange} />
         <label>Description</label>
         <textarea name="description" value={form.description} onChange={handleChange} placeholder="Description" />
+        <label>Expiry Date</label>
+        <input type="date" name="expiry_date" value={(form as any).expiry_date || ""} onChange={handleChange} />
         <button type="submit">{editingId ? "Update Document" : "Add Document"}</button>
         {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
@@ -242,6 +261,35 @@ export default function Documents() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Documents 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search documents..."
+            aria-label="Search documents"
+            value={searchTerm}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSearchTerm(v);
+              loadDocuments(v, typeFilter);
+            }}
+            style={{ width: "auto", flex: "1 1 160px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
+          <select
+            aria-label="Filter by document type"
+            value={typeFilter}
+            onChange={(e) => {
+              const v = e.target.value;
+              setTypeFilter(v);
+              loadDocuments(searchTerm, v);
+            }}
+            style={{ width: "auto", padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111", fontWeight: 700 }}
+          >
+            <option value="">All types</option>
+            <option>Rabies Certificate</option>
+            <option>Spay/Neuter Certificate</option>
+            <option>Vaccination</option>
+            <option>Referral</option>
+            <option>Other</option>
+          </select>
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}
@@ -278,6 +326,12 @@ export default function Documents() {
               return c ? `| Client: ${c.full_name || c.username || c.id}` : "";
             })()}
           </div>
+          {d.expiry_date ? (
+            <div style={{ color: d.is_expired ? "#b3261e" : d.days_until_expiry !== null && d.days_until_expiry !== undefined && d.days_until_expiry <= 30 ? "#b25f00" : "inherit", fontWeight: d.is_expired ? 700 : 400 }}>
+              Expires: {d.expiry_date}
+              {d.is_expired ? " (Expired)" : d.days_until_expiry !== null && d.days_until_expiry !== undefined && d.days_until_expiry <= 30 ? ` (Due in ${d.days_until_expiry} days)` : ""}
+            </div>
+          ) : null}
           {d.file ? <a href={d.file} target="_blank" rel="noreferrer">View</a> : null}
           <div>
             <button type="button" className="action-btn" onClick={() => startEdit(d)}>Edit</button>

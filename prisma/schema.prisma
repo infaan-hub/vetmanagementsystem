@@ -36,6 +36,7 @@ model User {
   updatedVisits Visit[]        @relation("VisitUpdatedBy")
   refreshTokens RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -217,6 +218,7 @@ model Document {
   fileData     String?  @map("file_data") @db.Text
   description  String?  @db.Text
   issuedDate   DateTime @map("issued_date") @db.Date
+  expiryDate   DateTime? @map("expiry_date") @db.Date
 
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
@@ -243,6 +245,8 @@ model Appointment {
   clientId  Int      @map("client_id")
   date      DateTime @db.Timestamptz(6)
   reason    String?  @db.Text
+  // Scheduled | Completed | Cancelled | No-show
+  status    String   @default("Scheduled") @db.VarChar(20)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   patient    Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
@@ -308,4 +312,21 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String   @db.VarChar(50)
+  title     String   @db.VarChar(200)
+  message   String   @db.Text
+  link      String?  @db.VarChar(255)
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@map("notifications")
 }

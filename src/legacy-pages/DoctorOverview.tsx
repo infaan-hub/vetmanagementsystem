@@ -189,12 +189,13 @@ body{
                     <th>Time</th>
                     <th>Reason</th>
                     <th>Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={5}>Loading appointments...</td>
+                      <td colSpan={6}>Loading appointments...</td>
                     </tr>
                   ) : filteredAppointments.length ? (
                     filteredAppointments.map((a, idx) => {
@@ -206,12 +207,21 @@ body{
                           <td>{d ? d.toLocaleTimeString() : "-"}</td>
                           <td>{a.reason || a.notes || "-"}</td>
                           <td>{a.status || "-"}</td>
+                          <td>
+                            {a.status !== "Cancelled" && a.status !== "Completed" && a.id ? (
+                              <a href={`/doctor/visits/?appointment=${a.id}`} style={{ fontWeight: 700, textDecoration: "none" }}>
+                                Start Visit
+                              </a>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
                         </tr>
                       );
                     })
                   ) : (
                     <tr>
-                      <td colSpan={5}>No appointments found.</td>
+                      <td colSpan={6}>No appointments found.</td>
                     </tr>
                   )}
                 </tbody>

@@ -18,6 +18,7 @@ export default function Treatments() {
   const [treatments, setTreatments] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [form, setForm] = useState({
     patient: "",
     visit: "",
@@ -58,9 +59,10 @@ export default function Treatments() {
     }
   }
 
-  async function loadTreatments() {
+  async function loadTreatments(searchTermArg: string | null = null) {
     try {
-      const res = await API.get("/treatments/");
+      const q = (searchTermArg ?? searchTerm).trim();
+      const res = await API.get(q ? "/treatments/?limit=200&search=" + encodeURIComponent(q) : "/treatments/?limit=200");
       setTreatments(toList(res.data));
     } catch (err) {
       console.error(err);
@@ -213,6 +215,14 @@ export default function Treatments() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Treatments 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search..."
+            aria-label="Search list"
+            value={searchTerm}
+            onChange={(e) => { const v = e.target.value; setSearchTerm(v); loadTreatments(v); }}
+            style={{ width: "auto", flex: "1 1 160px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}

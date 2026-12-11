@@ -21,6 +21,7 @@ export default function Allergies() {
   });
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -44,9 +45,10 @@ export default function Allergies() {
     }
   }
 
-  async function loadAllergies() {
+  async function loadAllergies(searchTermArg: string | null = null) {
     try {
-      const res = await API.get("/allergies/");
+      const q = (searchTermArg ?? searchTerm).trim();
+      const res = await API.get(q ? "/allergies/?limit=200&search=" + encodeURIComponent(q) : "/allergies/?limit=200");
       setAllergies(toList(res.data));
     } catch (err) {
       console.error("loadAllergies:", err);
@@ -226,6 +228,14 @@ export default function Allergies() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Allergies 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search..."
+            aria-label="Search list"
+            value={searchTerm}
+            onChange={(e) => { const v = e.target.value; setSearchTerm(v); loadAllergies(v); }}
+            style={{ width: "auto", flex: "1 1 160px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}

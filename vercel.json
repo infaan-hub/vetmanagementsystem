@@ -5,5 +5,11 @@
     "app/api/**/*": {
       "regions": ["iad1"]
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "0 7 * * *"
+    }
+  ]
 }

@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:smoke": "node tests/patient_process_test.mjs && node tests/visit_process_test.mjs && node tests/auth_smoke.mjs && node tests/cleanup.mjs",
+    "test:smoke": "node tests/patient_process_test.mjs && node tests/visit_process_test.mjs && node tests/workflow_check.mjs && node tests/auth_smoke.mjs && node tests/cleanup.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {

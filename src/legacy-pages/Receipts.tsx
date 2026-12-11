@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { confirmDialog } from "@/lib/confirm";
 import API from "@/lib/api";
+import { generateReceiptPdf } from "@/utils/receiptPdf";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
@@ -16,6 +17,8 @@ export default function Receipts() {
   const [clients, setClients] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [form, setForm] = useState({
     amount: "",
     date: "",
@@ -34,9 +37,14 @@ export default function Receipts() {
     return [];
   }
 
-  async function loadReceipts() {
+  async function loadReceipts(termArg: string | null = null, statusArg: string | null = null) {
     try {
-      const res = await API.get("/receipts/");
+      const params = new URLSearchParams({ limit: "200" });
+      const q = (termArg ?? searchTerm).trim();
+      if (q) params.set("search", q);
+      const st = (statusArg ?? statusFilter).trim();
+      if (st) params.set("status", st);
+      const res = await API.get(`/receipts/?${params.toString()}`);
       setReceipts(toList(res.data));
     } catch (err) {
       console.error(err);
@@ -85,6 +93,17 @@ export default function Receipts() {
     } catch (err) {
       console.error(err);
       setStatus("Failed to delete receipt");
+    }
+  }
+
+  async function handleInvoice(r) {
+    try {
+      const client = clients.find((c) => String(c.id) === String(r.client?.id ?? r.client));
+      await generateReceiptPdf(r, client || { full_name: r.client_name });
+      setStatus("Invoice downloaded");
+    } catch (err) {
+      console.error(err);
+      setStatus("Failed to generate invoice");
     }
   }
 
@@ -270,6 +289,33 @@ export default function Receipts() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Receipts 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search receipts..."
+            aria-label="Search receipts"
+            value={searchTerm}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSearchTerm(v);
+              loadReceipts(v, statusFilter);
+            }}
+            style={{ width: "auto", flex: "1 1 160px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => {
+              const v = e.target.value;
+              setStatusFilter(v);
+              loadReceipts(searchTerm, v);
+            }}
+            style={{ width: "auto", padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111", fontWeight: 700 }}
+          >
+            <option value="">All statuses</option>
+            <option>Pending</option>
+            <option>Paid</option>
+            <option>Cancelled</option>
+          </select>
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}
@@ -301,6 +347,7 @@ export default function Receipts() {
               <div>Status: {r.status}</div>
               <div className="actions">
                 <button type="button" className="action-btn" onClick={() => startEdit(r)}>Edit</button>
+                <button type="button" className="action-btn" onClick={() => handleInvoice(r)}>Invoice</button>
                 <button type="button" className="action-btn" onClick={() => handleDelete(r.id)}>Delete</button>
               </div>
             </article>

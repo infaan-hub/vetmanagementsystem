@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { Client, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { notifyClientUser } from "@/lib/notify";
 import { getUserFromRequest } from "@/lib/auth";
 import {
   detailError,
@@ -38,7 +39,8 @@ import {
 // ---------------------------------------------------------------------------
 type Mode = "doctorFull" | "clientFull" | "shared" | "receipts" | "clients";
 
-const DOCUMENT_TYPES = ["Rabies Certificate", "Spay/Neuter Certificate", "Referral", "Other"];
+const DOCUMENT_TYPES = ["Rabies Certificate", "Spay/Neuter Certificate", "Vaccination", "Referral", "Other"];
+const APPOINTMENT_STATUSES = ["Scheduled", "Completed", "Cancelled", "No-show"];
 
 async function clientForUser(user: User): Promise<Client | null> {
   return prisma.client.findFirst({ where: { userId: user.id } });
@@ -111,10 +113,11 @@ export const serializers: Record<string, (row: any) => any> = {
     patient: r.patientId,
     patient_name: r.patient?.name ?? "",
     client: r.clientId,
+    client_phone: r.client?.phone ?? null,
     date: iso(r.date),
     appointment_date: iso(r.date),
     reason: r.reason ?? null,
-    status: "Scheduled",
+    status: r.status ?? "Scheduled",
     created_at: iso(r.createdAt),
   }),
 
@@ -229,6 +232,11 @@ export const serializers: Record<string, (row: any) => any> = {
     title: r.documentType,
     description: r.description ?? "",
     issued_date: isoDate(r.issuedDate),
+    expiry_date: isoDate(r.expiryDate),
+    is_expired: r.expiryDate ? new Date(r.expiryDate) < new Date(new Date().toDateString()) : false,
+    days_until_expiry: r.expiryDate
+      ? Math.ceil((new Date(r.expiryDate).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
+      : null,
     created_at: isoDate(r.issuedDate),
   }),
 
@@ -261,6 +269,7 @@ interface ResourceConfig {
   owns: (row: any, user: User, client: Client | null) => boolean;
   createData: (user: User, client: Client | null, body: ParsedBody) => Promise<any>;
   updateData: (existing: any, user: User, client: Client | null, body: ParsedBody) => Promise<any>;
+  afterWrite?: (row: any, user: User, body: ParsedBody, existing: any) => Promise<void>;
   filterWhere?: (user: User, client: Client | null, searchParams: URLSearchParams) => any;
 }
 
@@ -356,12 +365,21 @@ const resources: Record<string, ResourceConfig> = {
   appointments: {
     mode: "clientFull",
     delegate: prisma.appointment,
-    include: patientInclude(),
+    include: { patient: true, client: true },
     scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
     owns: (row, _u, client) => !!client && row.clientId === client.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
+    },
+    afterWrite: async (row) => {
+      await notifyClientUser(
+        row.clientId,
+        "appointment_booked",
+        "Appointment booked",
+        `Appointment for ${row.patient?.name || "your pet"} on ${row.date ? new Date(row.date).toLocaleString() : ""}`,
+        "/appointments"
+      );
     },
     createData: async (user, client, body) => {
       const f = body.fields;
@@ -370,7 +388,9 @@ const resources: Record<string, ResourceConfig> = {
       if (!user.isStaff && own && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
       const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
       if (!date) fail(400, "Appointment date is required");
-      return { patientId: patient.id, clientId: user.isStaff ? patient.clientId : own!.id, date, reason: str(f.reason) ?? null };
+      const statusValue = str(f.status);
+      if (statusValue && !APPOINTMENT_STATUSES.includes(statusValue)) fail(400, "Invalid appointment status");
+      return { patientId: patient.id, clientId: user.isStaff ? patient.clientId : own!.id, date, reason: str(f.reason) ?? null, status: statusValue && APPOINTMENT_STATUSES.includes(statusValue) ? statusValue : "Scheduled" };
     },
     updateData: async (row, user, client, body) => {
       const f = body.fields;
@@ -385,6 +405,11 @@ const resources: Record<string, ResourceConfig> = {
       const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
       if (date) data.date = date;
       if (body.has("reason")) data.reason = str(f.reason);
+      if (body.has("status")) {
+        const statusValue = str(f.status);
+        if (!statusValue || !APPOINTMENT_STATUSES.includes(statusValue)) fail(400, "Invalid appointment status");
+        data.status = statusValue;
+      }
       return data;
     },
   },
@@ -459,6 +484,23 @@ const resources: Record<string, ResourceConfig> = {
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
+    },
+    afterWrite: async (row, _u, _b, existing) => {
+      const outcome = row.dischargeOutcome;
+      if (!outcome || existing?.dischargeOutcome === outcome) return;
+      if (!["Completed", "Admitted", "Discharged"].includes(outcome)) return;
+      if (row.appointmentId && (outcome === "Completed" || outcome === "Discharged")) {
+        await prisma.appointment
+          .update({ where: { id: row.appointmentId }, data: { status: "Completed" } })
+          .catch(() => {});
+      }
+      await notifyClientUser(
+        row.patient?.clientId ?? 0,
+        "visit_update",
+        outcome === "Admitted" ? "Visit admitted" : "Visit completed",
+        `${row.patient?.name || "Your pet"}: ${outcome}${row.dischargeInstructions ? ` — ${row.dischargeInstructions}` : ""}`,
+        "/overview"
+      );
     },
     createData: async (user, _c, body) => visitFields(body, user.id),
     updateData: async (row, user, _c, body) => visitFields(body, user.id, row.id),
@@ -802,6 +844,12 @@ async function documentFields(body: ParsedBody, isCreate: boolean): Promise<any>
   const issued = toDateOrNull(f.issued_date);
   if (issued) data.issuedDate = issued;
   else if (isCreate) data.issuedDate = new Date();
+  const expiryRaw = f.expiry_date ?? f.expiryDate;
+  if (body.has("expiry_date") || body.has("expiryDate")) {
+    const expiry = toDateOrNull(expiryRaw);
+    if (!expiry && str(expiryRaw)) fail(400, "Invalid expiry date");
+    data.expiryDate = expiry;
+  }
 
   const file = body.files["file"];
   if (file) {
@@ -903,6 +951,13 @@ async function syncNextAppointment(row: any, when: Date) {
     });
     await prisma.visit.update({ where: { id: row.id }, data: { nextAppointmentId: appt.id } });
   }
+  await notifyClientUser(
+    patient.clientId,
+    "follow_up_scheduled",
+    "Follow-up scheduled",
+    `Follow-up appointment on ${when.toLocaleString()}`,
+    "/appointments"
+  );
   return prisma.visit.findUnique({ where: { id: row.id }, include: visitInclude() });
 }
 
@@ -928,6 +983,30 @@ export function resourceHandlers(name: string) {
       const q = sp.get("search")?.trim();
       const searchBuilder = SEARCH_BUILDERS[name];
       if (q && searchBuilder) andParts.push(searchBuilder(q));
+      const statusParam = sp.get("status")?.trim();
+      const STATUS_FIELDS: Record<string, string> = { appointments: "status", receipts: "status", visits: "dischargeOutcome" };
+      if (statusParam && STATUS_FIELDS[name]) {
+        andParts.push({ [STATUS_FIELDS[name]]: { equals: statusParam, mode: "insensitive" } });
+      }
+      const priorityParam = sp.get("priority")?.trim();
+      if (name === "visits" && priorityParam) {
+        andParts.push({ priority: { equals: priorityParam, mode: "insensitive" } });
+      }
+      const typeParam = (sp.get("document_type") || sp.get("type"))?.trim();
+      if (name === "documents" && typeParam) {
+        andParts.push({ documentType: { equals: typeParam, mode: "insensitive" } });
+      }
+      const DATE_FIELDS: Record<string, string> = { appointments: "date", visits: "visitDate", receipts: "date", documents: "issuedDate" };
+      const dateFrom = toDateOrNull(sp.get("date_from"));
+      const dateTo = toDateOrNull(sp.get("date_to"));
+      if (DATE_FIELDS[name] && (dateFrom || dateTo)) {
+        andParts.push({
+          [DATE_FIELDS[name]]: {
+            ...(dateFrom ? { gte: dateFrom } : {}),
+            ...(dateTo ? { lte: dateTo } : {}),
+          },
+        });
+      }
       const finalWhere = andParts.length > 1 ? { AND: andParts } : merged;
       const limitRaw = toIntOrNull(sp.get("limit"));
       const take = limitRaw !== null ? Math.min(Math.max(limitRaw, 1), 200) : undefined;
@@ -969,6 +1048,13 @@ export function resourceHandlers(name: string) {
       if (name === "visits" && __nextAppointmentAt) {
         row = (await syncNextAppointment(row, __nextAppointmentAt as Date)) ?? row;
       }
+      if (cfg.afterWrite) {
+        try {
+          await cfg.afterWrite(row, user!, body, null);
+        } catch (e) {
+          console.error("[afterWrite] failed", e);
+        }
+      }
       return json(serialize(row), 201);
     } catch (e) {
       return handleError(e);
@@ -1004,6 +1090,13 @@ export function resourceHandlers(name: string) {
       let row = await cfg.delegate.update({ where: { id: existing.id }, data: prismaData, include: cfg.include });
       if (name === "visits" && __nextAppointmentAt) {
         row = (await syncNextAppointment(row, __nextAppointmentAt as Date)) ?? row;
+      }
+      if (cfg.afterWrite) {
+        try {
+          await cfg.afterWrite(row, user!, body, existing);
+        } catch (e) {
+          console.error("[afterWrite] failed", e);
+        }
       }
       return json(serialize(row));
     } catch (e) {

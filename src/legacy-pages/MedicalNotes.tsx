@@ -18,6 +18,7 @@ export default function MedicalNotes() {
   const [notes, setNotes] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [form, setForm] = useState({
     patient: "",
     visit: "",
@@ -58,9 +59,10 @@ export default function MedicalNotes() {
     }
   }
 
-  async function loadNotes() {
+  async function loadNotes(searchTermArg: string | null = null) {
     try {
-      const res = await API.get("/medical-notes/");
+      const q = (searchTermArg ?? searchTerm).trim();
+      const res = await API.get(q ? "/medical-notes/?limit=200&search=" + encodeURIComponent(q) : "/medical-notes/?limit=200");
       setNotes(toList(res.data));
     } catch (err) {
       console.error(err);
@@ -191,6 +193,14 @@ export default function MedicalNotes() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Medical Notes 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search..."
+            aria-label="Search list"
+            value={searchTerm}
+            onChange={(e) => { const v = e.target.value; setSearchTerm(v); loadNotes(v); }}
+            style={{ width: "auto", flex: "1 1 160px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}

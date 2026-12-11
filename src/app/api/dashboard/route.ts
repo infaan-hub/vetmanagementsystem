@@ -41,6 +41,10 @@ export async function GET(req: Request) {
       const monthWin = currentMonthWindow();
       const windowStart = monthWin.first;
       const monthLabels = monthWin.labels;
+      const dayStart = new Date();
+      dayStart.setUTCHours(0, 0, 0, 0);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
       const [
         patientsCount,
         appointmentsCount,
@@ -48,6 +52,7 @@ export async function GET(req: Request) {
         upcoming,
         recentVisits,
         followUps,
+        todayVisits,
         patientDates,
         appointmentDates,
         clientsCount,
@@ -88,6 +93,12 @@ export async function GET(req: Request) {
           orderBy: { followUpDate: "asc" },
           take: 5,
           include: { visit: { include: { patient: true } } },
+        }),
+        prisma.visit.findMany({
+          where: { visitDate: { gte: dayStart, lt: dayEnd } },
+          orderBy: { visitDate: "asc" },
+          take: 100,
+          include: { patient: true },
         }),
         prisma.patient.findMany({
           where: { createdAt: { gte: windowStart } },
@@ -146,6 +157,14 @@ export async function GET(req: Request) {
         }),
       ]);
       const total = receipts.reduce((s, r) => s + Number(r.amount), 0);
+
+      const PRIORITY_RANK: Record<string, number> = { Emergency: 0, Urgent: 1, Normal: 2 };
+      const todayQueue = [...todayVisits].sort((a, b) => {
+        const ra = PRIORITY_RANK[a.priority] ?? 3;
+        const rb = PRIORITY_RANK[b.priority] ?? 3;
+        if (ra !== rb) return ra - rb;
+        return (a.startedAt ?? a.visitDate).getTime() - (b.startedAt ?? b.visitDate).getTime();
+      });
 
       const receiptsSeries = countSeries(
         monthWin,
@@ -207,6 +226,29 @@ export async function GET(req: Request) {
           patient_name: t.visit?.patient?.name ?? "",
           diagnosis: t.diagnosis,
           follow_up_date: isoDate(t.followUpDate),
+        })),
+        today_queue: todayQueue.map((v) => ({
+          id: v.id,
+          patient: v.patientId,
+          patient_name: v.patient?.name ?? "",
+          visit_type: v.visitType,
+          priority: v.priority,
+          visit_date: iso(v.visitDate),
+          started_at: iso(v.startedAt),
+          ended_at: iso(v.endedAt),
+          room: v.room ?? null,
+          location: v.location ?? null,
+          discharge_outcome: v.dischargeOutcome ?? null,
+          status:
+            v.dischargeOutcome === "Completed" || v.dischargeOutcome === "Discharged"
+              ? "Discharged"
+              : v.dischargeOutcome === "Admitted"
+                ? "Admitted"
+                : v.dischargeOutcome
+                  ? v.dischargeOutcome
+                  : v.endedAt
+                    ? "Ready for discharge"
+                    : "Checked-in",
         })),
       });
     }

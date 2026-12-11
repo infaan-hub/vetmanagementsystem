@@ -40,6 +40,8 @@ export default function Visits() {
     discharge_instructions: "",
     next_appointment: "",
     next_appointment_at: "",
+    receipt_amount: "",
+    receipt_status: "Pending",
   });
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
@@ -128,6 +130,32 @@ export default function Visits() {
       }
     } catch (_err) {}
 
+    // One-click start from an appointment: prefill patient + source +
+    // linked appointment from ?appointment=<id> and jump to Priority.
+    try {
+      const apptIdParam = new URLSearchParams(window.location.search).get("appointment");
+      if (apptIdParam && step === 1) {
+        void API.get(`/appointments/${apptIdParam}/`)
+          .then((res) => {
+            const a = res.data;
+            if (!a?.patient) return;
+            const prefill = {
+              patient: String(a.patient?.id ?? a.patient ?? ""),
+              visit_source: "Appointment",
+              appointment: String(a.id ?? apptIdParam),
+            };
+            setForm((s) => {
+              const next = { ...s, ...prefill };
+              persistDraft(next, editingId);
+              return next;
+            });
+            setStatus("Appointment loaded — set priority and schedule");
+            router.push(priorityPath);
+          })
+          .catch(() => {});
+      }
+    } catch (_err) {}
+
     const f = draft?.form;
     const step1Ok = !!(f?.patient && f?.visit_type && f?.visit_source && (f.visit_source !== "Appointment" || f.appointment));
     const step2Ok = !!(step1Ok && f?.priority && f?.visit_date && f?.started_at);
@@ -189,6 +217,8 @@ export default function Visits() {
       discharge_instructions: "",
       next_appointment: "",
       next_appointment_at: "",
+      receipt_amount: "",
+      receipt_status: "Pending",
     });
   }
 
@@ -225,6 +255,8 @@ export default function Visits() {
       discharge_instructions: v.discharge_instructions || "",
       next_appointment: String(v.next_appointment?.id ?? v.next_appointment ?? ""),
       next_appointment_at: v.next_appointment_date ? String(v.next_appointment_date).slice(0, 16) : "",
+      receipt_amount: "",
+      receipt_status: "Pending",
     };
     setEditingId(v.id);
     setForm(nextForm);
@@ -284,6 +316,23 @@ export default function Visits() {
         await API.patch(`/visits/${editingId}/`, payload);
       } else {
         await API.post("/visits/", payload);
+      }
+      if ((form as any).receipt_amount) {
+        try {
+          const pat = patients.find((x) => String(x.id) === String(form.patient));
+          const clientId = pat?.client?.id ?? pat?.client;
+          if (!clientId) throw new Error("Patient customer not found");
+          await API.post("/receipts/", {
+            client: clientId,
+            amount: (form as any).receipt_amount,
+            date: String(form.visit_date || "").slice(0, 10) || new Date().toISOString().slice(0, 10),
+            status: (form as any).receipt_status || "Pending",
+          });
+        } catch (rerr: any) {
+          console.error(rerr);
+          setStatus(`Visit saved, but receipt could not be created: ${rerr?.response?.data?.detail || "please add it from Receipts"}`);
+          return;
+        }
       }
       const msg = wasEditing ? "Visit updated" : "Visit added";
       clearDraft();
@@ -433,6 +482,14 @@ export default function Visits() {
         <input type="datetime-local" name="next_appointment_at" value={form.next_appointment_at} onChange={handleChange} />
         </>
         ) : null}
+        <label>Receipt Amount (optional)</label>
+        <input type="number" step="0.01" name="receipt_amount" value={(form as any).receipt_amount || ""} onChange={handleChange} placeholder="Leave blank for no receipt" />
+        <label>Receipt Status</label>
+        <select name="receipt_status" value={(form as any).receipt_status || "Pending"} onChange={handleChange}>
+          <option>Pending</option>
+          <option>Paid</option>
+          <option>Cancelled</option>
+        </select>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button type="button" onClick={() => goBack(priorityPath)}>Back</button>
           <button type="submit">{editingId ? "Update Visit" : "Save Visit"}</button>

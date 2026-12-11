@@ -15,11 +15,14 @@ export default function Appointments() {
   const [appointments, setAppointments] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [form, setForm] = useState({
     client: "",
     patient: "",
     date: "",
     reason: "",
+    status: "Scheduled",
   });
 
   const role = typeof window !== "undefined" ? getRole() : "customer";
@@ -57,9 +60,14 @@ export default function Appointments() {
     }
   }
 
-  async function loadAppointments() {
+  async function loadAppointments(termArg: string | null = null, statusArg: string | null = null) {
     try {
-      const res = await API.get("/appointments/");
+      const params = new URLSearchParams({ limit: "200" });
+      const q = (termArg ?? searchTerm).trim();
+      if (q) params.set("search", q);
+      const st = (statusArg ?? statusFilter).trim();
+      if (st) params.set("status", st);
+      const res = await API.get(`/appointments/?${params.toString()}`);
       setAppointments(toList(res.data));
     } catch (err) {
       console.error(err);
@@ -79,7 +87,7 @@ export default function Appointments() {
 
   function clearForm() {
     setEditingId(null);
-    setForm({ client: "", patient: "", date: "", reason: "" });
+    setForm({ client: "", patient: "", date: "", reason: "", status: "Scheduled" });
   }
 
   function startEdit(a) {
@@ -90,6 +98,7 @@ export default function Appointments() {
       patient: String(a.patient?.id ?? a.patient ?? ""),
       date: a.date ? String(a.date).slice(0, 16) : "",
       reason: a.reason || "",
+      status: a.status || "Scheduled",
     });
     setStatus("Editing appointment");
   }
@@ -107,6 +116,18 @@ export default function Appointments() {
     }
   }
 
+  async function handleCancel(a) {
+    if (!(await confirmDialog("Cancel this appointment?", "Cancel appointment"))) return;
+    try {
+      await API.patch(`/appointments/${a.id}/`, { status: "Cancelled" });
+      setStatus("Appointment cancelled");
+      await loadAppointments();
+    } catch (err) {
+      console.error(err);
+      setStatus(err?.response?.data?.detail || "Failed to cancel appointment");
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.client || !form.patient || !form.date) {
@@ -118,6 +139,7 @@ export default function Appointments() {
       patient: form.patient,
       date: form.date,
       reason: form.reason || "",
+      status: form.status || "Scheduled",
     };
     try {
       if (editingId) {
@@ -272,6 +294,15 @@ export default function Appointments() {
                 <label>Date & Time</label>
                 <input type="datetime-local" name="date" value={form.date} onChange={handleChange} required />
               </div>
+              <div>
+                <label>Status</label>
+                <select name="status" value={form.status} onChange={handleChange}>
+                  <option>Scheduled</option>
+                  <option>Completed</option>
+                  <option>Cancelled</option>
+                  <option>No-show</option>
+                </select>
+              </div>
               <div className="full">
                 <label>Reason</label>
                 <textarea name="reason" value={form.reason} onChange={handleChange} placeholder="Reason" />
@@ -309,6 +340,34 @@ export default function Appointments() {
             }}
           >
             <h2 style={{ margin: 0, fontSize: 20 }}>Appointments 🐾</h2>
+            <input
+              type="search"
+              placeholder="Search appointments..."
+              aria-label="Search appointments"
+              value={searchTerm}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSearchTerm(v);
+                loadAppointments(v, statusFilter);
+              }}
+              style={{ width: "auto", flex: "1 1 160px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+            />
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => {
+                const v = e.target.value;
+                setStatusFilter(v);
+                loadAppointments(searchTerm, v);
+              }}
+              style={{ width: "auto", padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111", fontWeight: 700 }}
+            >
+              <option value="">All statuses</option>
+              <option>Scheduled</option>
+              <option>Completed</option>
+              <option>Cancelled</option>
+              <option>No-show</option>
+            </select>
             <button
               type="button"
               onClick={() => setShowRegisterForm((v) => !v)}
@@ -337,9 +396,27 @@ export default function Appointments() {
               <strong>{a.patient_name || a.patient}</strong>
               <div>{a.date}</div>
               <div>{a.reason}</div>
+              <div>Status: {a.status || "Scheduled"}</div>
               <div className="actions">
                 <button type="button" className="action-btn" onClick={() => startEdit(a)}>Edit</button>
                 <button type="button" className="action-btn" onClick={() => handleDelete(a.id)}>Delete</button>
+                {(!a.status || a.status === "Scheduled") ? (<button type="button" className="action-btn" onClick={() => handleCancel(a)}>Cancel</button>) : null}
+                {(isDoctor || isAdmin) && a.status !== "Cancelled" && a.status !== "Completed" ? (
+                  <a href={`/doctor/visits/?appointment=${a.id}`} className="action-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}>
+                    Start Visit
+                  </a>
+                ) : null}
+                {a.client_phone ? (
+                  <a
+                    href={`https://wa.me/${String(a.client_phone).replace(/\D/g, "").replace(/^0/, "255")}?text=${encodeURIComponent(`Reminder: appointment for ${a.patient_name || "your pet"} on ${a.date || ""}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="action-btn"
+                    style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}
+                  >
+                    WhatsApp Reminder
+                  </a>
+                ) : null}
               </div>
             </article>
           ))}

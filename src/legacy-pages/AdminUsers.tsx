@@ -32,6 +32,7 @@ export default function AdminUsers() {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [showRegisterForm, setShowRegisterForm] = useState(false);
+  const [resetInfo, setResetInfo] = useState<{ username: string; token: string } | null>(null);
 
   useEffect(() => {
     loadUsers();
@@ -100,6 +101,20 @@ export default function AdminUsers() {
     } catch (err) {
       console.error(err);
       setStatus(err?.response?.data?.detail || "Failed to update user status");
+    }
+  }
+
+  async function handleResetToken(u: UserRow) {
+    try {
+      const res = await API.post("/password/reset-request/", { email: u.email });
+      if (res.data?.resetToken) {
+        setResetInfo({ username: u.username, token: res.data.resetToken });
+      } else {
+        setStatus(res.data?.detail || "Reset token created (not shown)");
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus(err?.response?.data?.detail || "Failed to create reset token");
     }
   }
 
@@ -263,6 +278,9 @@ export default function AdminUsers() {
                     >
                       {u.is_active ? "Suspend" : "Activate"}
                     </button>
+                    <button type="button" className="action-btn" onClick={() => handleResetToken(u)}>
+                      Reset Token
+                    </button>
                     <button type="button" className="action-btn" onClick={() => handleDelete(u)}>
                       Delete
                     </button>
@@ -273,6 +291,73 @@ export default function AdminUsers() {
           </div>
         </main>
       </div>
+      {resetInfo ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Password reset token"
+          onClick={() => setResetInfo(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10001,
+            background: "rgba(0,0,0,0.35)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "rgba(255,255,255,0.92)",
+              backdropFilter: "blur(14px)",
+              borderRadius: 18,
+              boxShadow: "0 18px 40px rgba(0,0,0,0.25)",
+              padding: 24,
+              maxWidth: 440,
+              width: "100%",
+              color: "#111",
+            }}
+          >
+            <h3 style={{ margin: "0 0 10px" }}>Password reset token for {resetInfo.username}</h3>
+            <p style={{ margin: "0 0 10px", fontSize: 13, color: "#333" }}>
+              Valid for 30 minutes, single use. Share it with the user securely — it won&apos;t be shown again.
+            </p>
+            <code
+              style={{
+                display: "block",
+                wordBreak: "break-all",
+                background: "rgba(0,0,0,.06)",
+                borderRadius: 10,
+                padding: "10px 12px",
+                fontSize: 13,
+                marginBottom: 14,
+              }}
+            >
+              {resetInfo.token}
+            </code>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => {
+                  try {
+                    navigator.clipboard?.writeText(resetInfo.token);
+                  } catch (_err) {}
+                }}
+              >
+                Copy Token
+              </button>
+              <button type="button" className="action-btn" onClick={() => setResetInfo(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

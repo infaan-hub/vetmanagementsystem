@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import API from "@/lib/api";
 import SidebarBrand from "@/components/SidebarBrand";
+import NotificationBell from "@/components/NotificationBell";
 import NavIcon from "@/components/NavIcons";
 
 type UpcomingAppointment = {
@@ -28,6 +29,20 @@ type FollowUp = {
   follow_up_date: string | null;
 };
 
+type TodayQueueItem = {
+  id: number;
+  patient_name: string;
+  visit_type: string;
+  priority: string;
+  visit_date: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  room: string | null;
+  location: string | null;
+  discharge_outcome: string | null;
+  status: string;
+};
+
 type DashboardData = {
   // null means "unknown" and renders as an em dash, never as a fake zero.
   patients_count: number | null;
@@ -42,6 +57,7 @@ type DashboardData = {
   upcoming_appointments: UpcomingAppointment[];
   recent_visits: RecentVisit[];
   follow_ups: FollowUp[];
+  today_queue: TodayQueueItem[];
 };
 
 function toCountOrNull(value: unknown): number | null {
@@ -376,6 +392,7 @@ export default function DoctorDashboard() {
           revenue_series: toSeries(d.revenue_series),
           upcoming_appointments: Array.isArray(d.upcoming_appointments) ? d.upcoming_appointments : [],
           recent_visits: Array.isArray(d.recent_visits) ? d.recent_visits : [],
+          today_queue: Array.isArray(d.today_queue) ? d.today_queue : [],
           follow_ups: Array.isArray(d.follow_ups) ? d.follow_ups : [],
         });
       })
@@ -846,6 +863,7 @@ export default function DoctorDashboard() {
               <span className="hamburger-bar" />
             </span>
           </button>
+          <NotificationBell />
         </div>
 
         <section className="content" aria-busy={loading}>
@@ -889,6 +907,51 @@ export default function DoctorDashboard() {
           </div>
 
           <div className="dash-grid">
+            <section className="panel panel-wide" aria-labelledby="queue-title">
+              <header className="panel-head">
+                <h2 id="queue-title">Today&apos;s queue</h2>
+                <Link href="/doctor/visits" className="panel-link">
+                  View all
+                </Link>
+              </header>
+              {loading ? (
+                <ListSkeleton />
+              ) : error ? (
+                <p className="empty">Data unavailable.</p>
+              ) : data && data.today_queue && data.today_queue.length > 0 ? (
+                <ul className="list">
+                  {data.today_queue.map((v: any) => {
+                    const chipStyle =
+                      v.status === "Discharged"
+                        ? { background: "rgba(19,115,51,.12)", color: "#137333" }
+                        : v.status === "Ready for discharge"
+                          ? { background: "rgba(255,152,0,.15)", color: "#b25f00" }
+                          : v.status === "Admitted"
+                            ? { background: "rgba(229,57,53,.12)", color: "#c62828" }
+                            : { background: "rgba(11,92,255,.12)", color: "#0b5cff" };
+                    return (
+                      <li key={v.id} className="list-item">
+                        <div className="list-main">
+                          <strong>{v.patient_name || "Patient"}</strong>
+                          <span className="muted">
+                            {v.visit_type || "Visit"}
+                            {v.started_at || v.visit_date ? ` · ${formatDateTime(v.started_at || v.visit_date)}` : ""}
+                            {v.room ? ` · ${v.room}` : ""}
+                            {v.location ? ` · ${v.location}` : ""}
+                          </span>
+                        </div>
+                        <span className="chip" style={chipStyle}>
+                          {v.priority} · {v.status}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="empty">No visits scheduled for today.</p>
+              )}
+            </section>
+
             <section className="panel" aria-labelledby="upcoming-title">
               <header className="panel-head">
                 <h2 id="upcoming-title">Upcoming appointments</h2>
