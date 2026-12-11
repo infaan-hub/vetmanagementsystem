@@ -33,7 +33,7 @@ export default function DoctorOverview() {
 
   function getClientLabel(item) {
     if (!item) return "-";
-    return item.client_name || item.customer_name || item.full_name || `Client ${getClientIdFrom(item) ?? "-"}`;
+    return item.client_name || item.customer_name || item.full_name || `Customer ${getClientIdFrom(item) ?? "-"}`;
   }
 
   function getPatientLabel(item) {
@@ -204,12 +204,12 @@ body{
       <main className="main">
         <section className="content">
           <div className="filters">
-            <label style={{ fontWeight: 700 }}>Client:</label>
+            <label style={{ fontWeight: 700 }}>Customer:</label>
             <select className="client-select" value={selectedClientId} onChange={(e) => setSelectedClientId(e.target.value)}>
-              <option value="">All clients</option>
+              <option value="">Select customer</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.full_name || c.username || c.client_id || `Client ${c.id}`}
+                  {c.full_name || c.username || c.client_id || `Customer ${c.id}`}
                 </option>
               ))}
             </select>
