@@ -544,10 +544,78 @@ export default function Patients() {
           name="species"
           value={form.species}
           onChange={handleChange}
-          placeholder="Species"
+          placeholder="Species (e.g. Dog)"
           autoComplete="off"
+          list="species-options"
           required
         />
+        <datalist id="species-options">
+          <optgroup label="Dogs & Cats">
+            <option value="Dog" />
+            <option value="Cat" />
+          </optgroup>
+          <optgroup label="Horses & Large Animals">
+            <option value="Horse" />
+            <option value="Donkey" />
+            <option value="Mule" />
+            <option value="Camel" />
+          </optgroup>
+          <optgroup label="Farm & Livestock">
+            <option value="Cattle" />
+            <option value="Sheep" />
+            <option value="Goat" />
+            <option value="Pig" />
+            <option value="Buffalo" />
+          </optgroup>
+          <optgroup label="Poultry">
+            <option value="Chicken" />
+            <option value="Duck" />
+            <option value="Goose" />
+            <option value="Turkey" />
+            <option value="Guinea Fowl" />
+          </optgroup>
+          <optgroup label="Small Mammals (pets)">
+            <option value="Rabbit" />
+            <option value="Guinea Pig" />
+            <option value="Hamster" />
+            <option value="Rat" />
+            <option value="Mouse" />
+            <option value="Ferret" />
+            <option value="Hedgehog" />
+          </optgroup>
+          <optgroup label="Birds">
+            <option value="Parrot" />
+            <option value="Budgerigar" />
+            <option value="Canary" />
+            <option value="Finch" />
+            <option value="Pigeon" />
+            <option value="Owl" />
+            <option value="Falcon" />
+          </optgroup>
+          <optgroup label="Reptiles & Amphibians">
+            <option value="Snake" />
+            <option value="Lizard" />
+            <option value="Gecko" />
+            <option value="Chameleon" />
+            <option value="Iguana" />
+            <option value="Turtle" />
+            <option value="Tortoise" />
+            <option value="Frog" />
+          </optgroup>
+          <optgroup label="Fish & Aquatic">
+            <option value="Goldfish" />
+            <option value="Tropical Fish" />
+            <option value="Koi" />
+          </optgroup>
+          <optgroup label="Exotic & Wildlife">
+            <option value="Monkey" />
+            <option value="Deer" />
+            <option value="Elephant" />
+            <option value="Lion" />
+            <option value="Tiger" />
+            <option value="Other" />
+          </optgroup>
+        </datalist>
         <label htmlFor="patient-breed">Breed</label>
         <input
           id="patient-breed"
