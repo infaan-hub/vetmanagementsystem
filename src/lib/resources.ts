@@ -26,14 +26,17 @@ import {
 //      visits, allergies, vitals, communications, medical-notes,
 //      medications, documents, treatments
 //  - clientFull : client CRUD, doctor read-only
-//      patients, appointments
+//      appointments
+//  - shared     : any authenticated user may write; customers are scoped
+//      to their own records, staff (doctor/admin) may act for any customer
+//      patients
 //  - receipts   : doctor CRUD (matches the doctor-only Receipts UI),
 //      client read-only (own receipts) — the Django class had this inverted
 //      relative to the UI, which made doctor receipt entry impossible.
 //  - clients    : any authenticated user, scoped to their own client row(s)
 // Roles: doctor = User.isStaff, customer = everyone else (as in Django).
 // ---------------------------------------------------------------------------
-type Mode = "doctorFull" | "clientFull" | "receipts" | "clients";
+type Mode = "doctorFull" | "clientFull" | "shared" | "receipts" | "clients";
 
 const DOCUMENT_TYPES = ["Rabies Certificate", "Spay/Neuter Certificate", "Referral", "Other"];
 
@@ -298,7 +301,7 @@ const resources: Record<string, ResourceConfig> = {
   },
 
   patients: {
-    mode: "clientFull",
+    mode: "shared",
     delegate: prisma.patient,
     scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
     owns: (_row, _u, client) => !!client && _row.clientId === client.id,
@@ -819,6 +822,8 @@ function writeAllowed(mode: Mode, user: User): boolean {
       return user.isStaff;
     case "clientFull":
       return !user.isStaff;
+    case "shared":
+      return true;
     case "clients":
       return true;
   }

@@ -36,7 +36,8 @@ export default function Patients() {
     photo: null,
   });
 
-  // Doctors use this page read-only: no "current client" scoping, all patients.
+  // Doctors/admins have no "current client": they pick the owning customer
+  // in the form and see all patients. Customers are scoped to themselves.
   const role = typeof window !== "undefined" ? getRole() : "customer";
   const isDoctor = role === "doctor";
   const isAdmin = role === "admin";
@@ -176,13 +177,11 @@ export default function Patients() {
   async function loadCurrentClient() {
     setLoadingClient(true);
     if (isDoctor || isAdmin) {
-      if (isAdmin) {
-        try {
-          const res = await API.get("/clients/");
-          setClients(toList(res.data));
-        } catch (_err) {
-          setClients([]);
-        }
+      try {
+        const res = await API.get("/clients/");
+        setClients(toList(res.data));
+      } catch (_err) {
+        setClients([]);
       }
       setCurrentClient(null);
       setLoadingClient(false);
@@ -616,8 +615,8 @@ export default function Patients() {
           placeholder="Weight kg"
           autoComplete="off"
         />
-        <label htmlFor={isAdmin ? "patient-client" : "customer-display"}>Customer</label>
-        {isAdmin ? (
+        <label htmlFor={isAdmin || isDoctor ? "patient-client" : "customer-display"}>Customer</label>
+        {isAdmin || isDoctor ? (
           <select
             id="patient-client"
             name="client"
