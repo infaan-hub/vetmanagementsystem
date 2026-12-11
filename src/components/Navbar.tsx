@@ -21,8 +21,8 @@ export default function Navbar({ role }) {
       <div style={{ display: "flex", gap: "16px" }}>
         {role === "doctor" && (
           <>
-            <Link href="/receipts">Receipts</Link>
-            <Link href="/visits">Visits</Link>
+            <Link href="/doctor/receipts">Receipts</Link>
+            <Link href="/doctor/visits">Visits</Link>
           </>
         )}
         {role === "customer" && (

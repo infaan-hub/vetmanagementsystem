@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { label: "Overview", icon: "overview", href: "/overview" },
   { label: "Patients", icon: "patients", href: "/patients" },
   { label: "Appointments", icon: "appointments", href: "/appointments" },
-  { label: "Clients", icon: "clients", href: "/clients" },
+  { label: "Customers", icon: "clients", href: "/clients" },
   { label: "Visits", icon: "visits", href: "/visits" },
   { label: "Treatments", icon: "treatments", href: "/treatments" },
   { label: "Allergies", icon: "allergies", href: "/allergies" },
@@ -56,8 +56,8 @@ export default function Clients() {
             <Link
               key={item.href}
               href={item.href}
-              className={item.href === "/clients" ? "active" : undefined}
-              aria-current={item.href === "/clients" ? "page" : undefined}
+              className={item.href === "/doctor/customer" ? "active" : undefined}
+              aria-current={item.href === "/doctor/customer" ? "page" : undefined}
             >
               <NavIcon name={item.icon} />
               {item.label}

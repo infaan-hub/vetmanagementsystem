@@ -16,8 +16,8 @@ export default function Sidebar({ role }) {
       <h3>Menu</h3>
       <ul style={{ listStyle: "none", padding: 0 }}>
         {role === "doctor" && <>
-          <li><Link href="/receipts">Receipts</Link></li>
-          <li><Link href="/visits">Visits</Link></li>
+          <li><Link href="/doctor/receipts">Receipts</Link></li>
+          <li><Link href="/doctor/visits">Visits</Link></li>
         </>}
         {role === "customer" && <>
           <li><Link href="/appointments">Appointments</Link></li>

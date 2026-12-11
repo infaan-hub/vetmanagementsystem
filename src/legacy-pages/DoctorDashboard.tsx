@@ -66,7 +66,7 @@ const NAV_ITEMS = [
   { label: "Overview", icon: "overview", href: "/overview" },
   { label: "Patients", icon: "patients", href: "/patients" },
   { label: "Appointments", icon: "appointments", href: "/appointments" },
-  { label: "Clients", icon: "clients", href: "/clients" },
+  { label: "Customers", icon: "clients", href: "/clients" },
   { label: "Visits", icon: "visits", href: "/visits" },
   { label: "Treatments", icon: "treatments", href: "/treatments" },
   { label: "Allergies", icon: "allergies", href: "/allergies" },
@@ -907,7 +907,7 @@ export default function DoctorDashboard() {
             <section className="panel" aria-labelledby="recent-title">
               <header className="panel-head">
                 <h2 id="recent-title">Recent visits</h2>
-                <Link href="/visits" className="panel-link">
+                <Link href="/doctor/visits" className="panel-link">
                   View all
                 </Link>
               </header>
@@ -935,7 +935,7 @@ export default function DoctorDashboard() {
             <section className="panel panel-wide" aria-labelledby="followups-title">
               <header className="panel-head">
                 <h2 id="followups-title">Follow-ups due</h2>
-                <Link href="/treatments" className="panel-link">
+                <Link href="/doctor/treatments" className="panel-link">
                   View treatments
                 </Link>
               </header>

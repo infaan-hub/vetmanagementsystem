@@ -5,7 +5,7 @@ import OverviewRoute from "@/components/OverviewRoute";
 
 export default function Page() {
   return (
-    <PrivateRoute allowedRoles={["doctor", "customer", "admin"]}>
+    <PrivateRoute allowedRoles={["customer", "admin"]}>
       <OverviewRoute />
     </PrivateRoute>
   );
