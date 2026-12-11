@@ -444,8 +444,6 @@ export default function DoctorDashboard() {
     <div className={`layout doctor-dashboard${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <style>{`
         .doctor-dashboard{
-          --glass-bg: rgba(255,255,255,.72);
-          --glass-shadow: 0 18px 40px rgba(0,0,0,.18);
           display:flex;
           align-items:flex-start;
           min-height:100vh;
@@ -626,7 +624,7 @@ export default function DoctorDashboard() {
           border-color:rgba(0,0,0,.18);
           box-shadow:0 14px 28px rgba(0,0,0,.14);
         }
-        .doctor-dashboard .stat-box:focus-visible{outline:3px solid #c81e1e;outline-offset:2px}
+        .doctor-dashboard .stat-box:focus-visible{outline:3px solid #0b5cff;outline-offset:2px}
         .doctor-dashboard .stat-box[data-state="error"]{border-color:rgba(200,30,30,.45)}
 
         .doctor-dashboard .stat-head{display:flex;align-items:flex-start;gap:10px}
@@ -664,14 +662,14 @@ export default function DoctorDashboard() {
         .doctor-dashboard .bar{
           display:block;width:100%;border-radius:3px 3px 0 0;background:#2b2b2e;
         }
-        .doctor-dashboard .bar.is-last{background:#c81e1e}
+        .doctor-dashboard .bar.is-last{background:#0b5cff}
         .doctor-dashboard .bar-skel{flex:1;border-radius:3px 3px 0 0;background:rgba(0,0,0,.08)}
         .doctor-dashboard .bar-labels{display:flex;gap:2px;margin-top:7px}
         .doctor-dashboard .bar-labels span{
           flex:1;text-align:center;font-size:10px;color:#888;min-width:0;
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
         }
-        .doctor-dashboard .bar-labels span.is-last{color:#c81e1e;font-weight:700}
+        .doctor-dashboard .bar-labels span.is-last{color:#0b5cff;font-weight:700}
 
         .doctor-dashboard .stat-foot{
           display:flex;justify-content:space-between;gap:10px;

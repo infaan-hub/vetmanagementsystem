@@ -12,7 +12,7 @@ const outerStyle: React.CSSProperties = {
   alignItems: "center",
   padding: "40px 16px",
   backgroundImage:
-    "url('https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg')",
+    "url('/assets/bg.jpg')",
   backgroundSize: "cover",
   backgroundPosition: "center",
   backgroundRepeat: "repeat",

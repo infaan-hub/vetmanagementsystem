@@ -223,15 +223,13 @@ export default function CustomerDashboard() {
     <div className="layout">
       <style>{`
 :root{
-  --glass-bg: rgba(255,255,255,.72);
-  --glass-shadow: 0 18px 40px rgba(0,0,0,.18);
   --primary:#0b5cff;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
   font-family:"Segoe UI",Tahoma,Verdana,sans-serif;
-  background-image:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+  background-image:url("/assets/bg.jpg");
   background-size:cover;
   background-position:center;
   color:#111;

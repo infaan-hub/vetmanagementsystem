@@ -255,7 +255,7 @@ export default function AdminDashboard() {
       <style>{`
         .admin-dashboard{display:flex;align-items:flex-start;gap:20px;min-height:100vh;padding:24px;font-family:"Segoe UI",Tahoma,Verdana,sans-serif;color:#111}
         .admin-dashboard *{box-sizing:border-box}
-        .admin-dashboard a:focus-visible,.admin-dashboard button:focus-visible{outline:3px solid #c81e1e;outline-offset:2px}
+        .admin-dashboard a:focus-visible,.admin-dashboard button:focus-visible{outline:3px solid #0b5cff;outline-offset:2px}
         .admin-dashboard .sidebar{width:260px;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:24px;height:calc(100vh - 48px);overflow-y:auto;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:20px;padding:24px 18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
         .admin-dashboard.sidebar-collapsed .sidebar{display:none}
         .admin-dashboard .sidebar h2{text-align:center;margin:0 0 18px;font-size:18px}
@@ -292,11 +292,11 @@ export default function AdminDashboard() {
         .admin-dashboard .stat-graph.is-skeleton .bars{border-bottom-color:transparent}
         .admin-dashboard .bar-col{flex:1;height:100%;display:flex;align-items:flex-end;min-width:0}
         .admin-dashboard .bar{display:block;width:100%;border-radius:3px 3px 0 0;background:#2b2b2e}
-        .admin-dashboard .bar.is-last{background:#c81e1e}
+        .admin-dashboard .bar.is-last{background:#0b5cff}
         .admin-dashboard .bar-skel{flex:1;border-radius:3px 3px 0 0;background:rgba(0,0,0,.08)}
         .admin-dashboard .bar-labels{display:flex;gap:2px;margin-top:7px}
         .admin-dashboard .bar-labels span{flex:1;text-align:center;font-size:10px;color:#888;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .admin-dashboard .bar-labels span.is-last{color:#c81e1e;font-weight:700}
+        .admin-dashboard .bar-labels span.is-last{color:#0b5cff;font-weight:700}
         .admin-dashboard .stat-foot{display:flex;justify-content:space-between;gap:10px;border-top:1px solid rgba(0,0,0,.07);padding-top:12px;margin-top:auto;font-size:11px;color:#777}
         .admin-dashboard .stat-foot span:last-child{color:#444;font-weight:600}
 

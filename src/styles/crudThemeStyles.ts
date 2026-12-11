@@ -1,7 +1,7 @@
 export const crudThemeStyles = `
 .crud-page{
   min-height:100vh;
-  background-image:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+  background-image:url("/assets/bg.jpg");
   background-size:cover;
   background-position:center;
   background-repeat:repeat;
@@ -26,6 +26,10 @@ export const crudThemeStyles = `
   padding:18px 14px;
   box-shadow:0 18px 40px rgba(0,0,0,.18);
   height:fit-content;
+  position:sticky;
+  top:20px;
+  max-height:calc(100vh - 40px);
+  overflow-y:auto;
 }
 .crud-sidebar h2{
   margin:0 0 12px;
@@ -118,6 +122,28 @@ export const crudThemeStyles = `
 .status-msg{
   margin:8px 0 12px;
   font-weight:600;
+}
+.status-msg.error{
+  color:#b3261e;
+  background:rgba(179,38,30,.08);
+  border:1px solid rgba(179,38,30,.25);
+  border-radius:10px;
+  padding:8px 12px;
+}
+.status-msg.success{
+  color:#137333;
+  background:rgba(19,115,51,.08);
+  border:1px solid rgba(19,115,51,.25);
+  border-radius:10px;
+  padding:8px 12px;
+}
+.crud-panel{
+  background:rgba(255,255,255,.72);
+  backdrop-filter:blur(14px);
+  border-radius:18px;
+  padding:18px;
+  box-shadow:0 18px 40px rgba(0,0,0,.18);
+  margin-top:14px;
 }
 .action-btn{
   background:rgba(0,0,0,0.9) !important;

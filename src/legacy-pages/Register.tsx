@@ -62,7 +62,7 @@ export default function CustomerRegister() {
         alignItems: "center",
         padding: "48px 16px 24px",
         backgroundImage:
-          "url('https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg')",
+          "url('/assets/bg.jpg')",
         backgroundSize: "cover",
         backgroundPosition: "center",
         backgroundRepeat: "repeat"

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { confirmDialog } from "@/lib/confirm";
 import API from "@/lib/api";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import AdminSidebar from "@/components/AdminSidebar";
@@ -103,7 +104,7 @@ export default function AdminUsers() {
   }
 
   async function handleDelete(u: UserRow) {
-    if (!window.confirm(`Delete user ${u.username}? This cannot be undone.`)) return;
+    if (!await confirmDialog(`Delete user ${u.username}? This cannot be undone.`)) return;
     try {
       await API.delete(`/admin/users/${u.id}/`);
       if (editingId === u.id) clearForm();
@@ -201,19 +202,9 @@ export default function AdminUsers() {
                 ) : null}
               </form>
             )}
-            <p className="status-msg">{status}</p>
+            <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
 
-            <section
-              style={{
-                background: "rgba(255,255,255,.72)",
-                backdropFilter: "blur(14px)",
-                WebkitBackdropFilter: "blur(14px)",
-                borderRadius: 18,
-                padding: 18,
-                boxShadow: "0 18px 40px rgba(0,0,0,.18)",
-                marginTop: 14,
-              }}
-            >
+            <section className="crud-panel">
               <div
                 style={{
                   display: "flex",

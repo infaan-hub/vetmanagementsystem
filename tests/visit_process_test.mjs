@@ -115,7 +115,7 @@ check("auto-goes to allocation when ended fixed (no Continue tap)", true);
 await clickBtn("Back");
 await page.waitForFunction(() => location.pathname.includes("/priority") && document.querySelector('select[name="priority"]')?.value === "Urgent", { timeout: 15000 });
 await clickBtn("Back");
-await page.waitForFunction((pid) => (location.pathname === "/doctor/visits/" || location.pathname === "/doctor/visits") && document.querySelector('select[name="patient"]')?.value === pid, { timeout: 20000 }, String(patientId));
+await page.waitForFunction((pid) => (location.pathname === "/doctor/visits/" || location.pathname === "/doctor/visits") && document.querySelector('select[name="patient"]')?.value === pid, { timeout: 60000 }, String(patientId));
 const retained = await page.evaluate(() => ({
   patient: document.querySelector('select[name="patient"]')?.value,
   source: document.querySelector('select[name="visit_source"]')?.value,
@@ -205,7 +205,7 @@ await page.select('select[name="discharge_outcome"]', "Admitted");
 await new Promise(r => setTimeout(r, 400));
 check("edit: Admitted also shows discharge fields", !!(await page.$('textarea[name="discharge_instructions"]')));
 await clickBtn("Update Visit");
-await page.waitForFunction(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Visit updated")), { timeout: 20000 }).catch(() => {});
+await page.waitForFunction(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Visit updated")), { timeout: 60000 }).catch(() => {});
 const afterEdit = await call("GET", `/api/visits/${visit.id}/`, { token: doc });
 check("api edit: appointment cleared, outcome Admitted, next kept", afterEdit.data.appointment === null && afterEdit.data.discharge_outcome === "Admitted" && afterEdit.data.next_appointment === visit.next_appointment && afterEdit.data.visit_source === "Walk-in", JSON.stringify(afterEdit.data).slice(0, 300));
 

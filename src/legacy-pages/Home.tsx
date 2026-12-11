@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import SidebarBrand from "@/components/SidebarBrand";
 
 export default function Home() {
@@ -81,20 +82,20 @@ export default function Home() {
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [audience]);
-  const pinImages = [
-    "https://i.pinimg.com/736x/95/e1/58/95e158868c3ffe27a748e2d7a16ca410.jpg",
-    "https://i.pinimg.com/736x/66/f2/7a/66f27a139976bf66316ea089fc022d67.jpg",
-    "https://i.pinimg.com/736x/8d/d3/07/8dd307185c19f57313fcaf269aeccad8.jpg",
-    "https://i.pinimg.com/736x/40/ca/34/40ca348056397314c11369684248701f.jpg",
-    "https://i.pinimg.com/736x/8c/d0/24/8cd02418ea964e082f7fa32b6ea06125.jpg",
-    "https://i.pinimg.com/736x/37/13/d0/3713d02b728ca1d82a7f5fa49214aae3.jpg",
+  const featureImages = [
+    "/assets/feature-pet-management.jpg",
+    "/assets/feature-appointment-booking.jpg",
+    "/assets/feature-treatment-records.jpg",
+    "/assets/feature-doctor-dashboard.jpg",
+    "/assets/feature-client-dashboard.jpg",
+    "/assets/feature-medical-records.jpg",
   ];
 
   const features = [
     {
       title: "Pet Management",
       description: "Store pet profiles, breed details, and owner links in one place.",
-      image: pinImages[0],
+      image: featureImages[0],
       alt: "A pet with its owner at a veterinary clinic, representing pet profile management",
       audience: "customer",
       guest: "/login",
@@ -104,7 +105,7 @@ export default function Home() {
     {
       title: "Appointment Booking",
       description: "Track upcoming visits and simplify schedule management.",
-      image: pinImages[1],
+      image: featureImages[1],
       alt: "A calendar being marked for an upcoming veterinary appointment",
       audience: "customer",
       guest: "/login",
@@ -114,7 +115,7 @@ export default function Home() {
     {
       title: "Treatment Records",
       description: "Keep diagnosis, treatment plans, and progress history organized.",
-      image: pinImages[2],
+      image: featureImages[2],
       alt: "A veterinarian reviewing a pet's treatment and diagnosis records",
       audience: "doctor",
       guest: "/doctor/login",
@@ -124,7 +125,7 @@ export default function Home() {
     {
       title: "Doctor Dashboard",
       description: "Give doctors a fast view of tasks, visits, and patient updates.",
-      image: pinImages[3],
+      image: featureImages[3],
       alt: "A doctor checking clinic tasks and patient updates on a dashboard",
       audience: "doctor",
       guest: "/doctor/login",
@@ -134,7 +135,7 @@ export default function Home() {
     {
       title: "Client Dashboard",
       description: "Help pet owners see records, reminders, and appointment status.",
-      image: pinImages[4],
+      image: featureImages[4],
       alt: "A pet owner viewing their pets' appointments and records",
       audience: "customer",
       guest: "/login",
@@ -144,7 +145,7 @@ export default function Home() {
     {
       title: "Medical Records",
       description: "Securely access complete health history whenever needed.",
-      image: pinImages[5],
+      image: featureImages[5],
       alt: "A complete medical history folder for a pet patient",
       audience: "all",
       guest: "/login",
@@ -154,7 +155,7 @@ export default function Home() {
     {
       title: "Allergy & Vitals Tracking",
       description: "Record allergy alerts, weight, temperature, heart rate, and other vital signs at every visit.",
-      image: pinImages[0],
+      image: featureImages[0],
       alt: "Vital signs being measured for a pet during a veterinary visit",
       audience: "doctor",
       guest: "/doctor/login",
@@ -296,7 +297,7 @@ export default function Home() {
           <div className="feature-grid">
             {filteredFeatures.map((item) => (
               <Link key={item.title} href={destFor(item)} className="feature-card reveal">
-                <img src={item.image} alt={item.alt} className="feature-card-image" loading="lazy" />
+                <Image src={item.image} alt={item.alt} className="feature-card-image" width={800} height={600} loading="lazy" />
                 <h4>{item.title}</h4>
                 <p>{item.description}</p>
               </Link>
@@ -336,7 +337,7 @@ export default function Home() {
           min-height: 100vh;
           min-height: 100dvh;
           background-color: #111;
-          background-image: url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+          background-image: url("/assets/bg.jpg");
           background-size: cover;
           background-position: center;
           background-repeat: no-repeat;

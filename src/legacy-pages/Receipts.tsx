@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { confirmDialog } from "@/lib/confirm";
 import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
@@ -75,7 +76,7 @@ export default function Receipts() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm("Delete this receipt?")) return;
+    if (!await confirmDialog("Delete this receipt?")) return;
     try {
       await API.delete(`/receipts/${id}/`);
       if (editingId === id) clearForm();
@@ -124,7 +125,7 @@ export default function Receipts() {
           display:flex;
           gap:20px;
           padding:20px;
-          background-image:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+          background-image:url("/assets/bg.jpg");
           background-size:cover;
           background-position:center;
           background-repeat:repeat;
@@ -257,17 +258,7 @@ export default function Receipts() {
         )}
         <p className="status">{status}</p>
 
-              <section
-        style={{
-          background: "rgba(255,255,255,.72)",
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          borderRadius: 18,
-          padding: 18,
-          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
-          marginTop: 14,
-        }}
-      >
+              <section className="crud-panel">
         <div
           style={{
             display: "flex",

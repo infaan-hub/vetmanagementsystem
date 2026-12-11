@@ -11,7 +11,7 @@ body {
      background shows around/overscroll areas on any page. The dark
      fallback colour only appears if the image fails to load. */
   background-color: #111;
-  background-image: url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+  background-image: url("/assets/bg.jpg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -20,16 +20,54 @@ body {
   min-height: 100dvh;
 }
 
-/* No visible scrollbars anywhere (content still scrolls via wheel/touch/keys) */
+/* Design tokens (single source; pages previously redefined these locally) */
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  --focus-ring: #0b5cff;
+  --danger: #e53935;
+  --success: #137333;
+  --z-topbar: 1000;
+  --z-drawer: 9998;
+  --z-toggle: 10000;
+}
+
+/* One visible keyboard-focus ring everywhere */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Honor reduced-motion preferences globally (animations/transitions off) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Thin styled scrollbars (visible scroll affordance, glass-style thumb) */
 * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 17, 17, 0.28) transparent;
 }
 
 *::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(17, 17, 17, 0.28);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .page-desc {
@@ -343,5 +381,218 @@ button {
 @media (max-width: 540px) {
   .crud-nav a {
     flex: 1 1 100% !important;
+  }
+}
+
+/* Sticky overview table headers inside scrolling content panels */
+.overview-table thead th {
+  position: sticky;
+  top: 0;
+  background: rgba(255, 255, 255, 0.92);
+  z-index: 2;
+}
+
+/* Shared app shell (extracted from the duplicated overview page styles) */
+.layout {
+  display: flex;
+  height: 100vh;
+  padding: 24px;
+  gap: 20px;
+}
+.sidebar {
+  width: 260px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--glass-shadow);
+  border-radius: 20px;
+  padding: 24px 18px;
+  position: sticky;
+  top: 24px;
+}
+.sidebar h2 {
+  text-align: center;
+  margin-bottom: 22px;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  font-weight: 600;
+  text-decoration: none;
+  color: #111;
+}
+.nav a:hover,
+.nav a.active {
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+}
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.topbar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--glass-shadow);
+  border-radius: 18px;
+  padding: 16px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  z-index: 10;
+}
+.topbar h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.profile {
+  position: relative;
+}
+.profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-menu {
+  position: absolute;
+  right: 0;
+  top: 54px;
+  width: 240px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--glass-shadow);
+  border-radius: 14px;
+  padding: 16px;
+  display: none;
+  z-index: 9999;
+}
+.profile-menu.show {
+  display: block;
+}
+.profile-menu p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.profile-menu a {
+  display: block;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 700;
+}
+.content {
+  flex: 1;
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--glass-shadow);
+  border-radius: 22px;
+  padding: 28px;
+  overflow: auto;
+}
+.overview-section {
+  margin-top: 20px;
+}
+.overview-section h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+.overview-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(14px);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 35px rgba(0, 0, 0, 0.18);
+}
+.overview-table th,
+.overview-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.overview-table th {
+  background: rgba(11, 92, 255, 0.1);
+  font-weight: 700;
+}
+.overview-table tr:hover {
+  background: rgba(0, 0, 0, 0.05);
+  cursor: pointer;
+}
+.section-tabs {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.section-tab {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.25s;
+  border: none;
+}
+.section-tab.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* Print: content only — no photo background, navigation, or buttons */
+@media print {
+  body {
+    background: #fff !important;
+    background-image: none !important;
+  }
+  .layout,
+  .crud-shell,
+  .home-layout,
+  .crud-page,
+  .home-root {
+    background-image: none !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .sidebar,
+  .crud-sidebar,
+  .home-sidebar,
+  .mobile-menu-toggle,
+  .home-topbar,
+  .topbar,
+  .sidebar-profile,
+  .back-to-top,
+  button {
+    display: none !important;
+  }
+  .content,
+  .crud-main,
+  .crud-content,
+  .home-content,
+  .home-main {
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+  * {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -99,8 +99,6 @@ export default function DoctorOverview() {
     <div className="layout">
       <style>{`
 :root{
-  --glass-bg: rgba(255,255,255,.72);
-  --glass-shadow: 0 18px 40px rgba(0,0,0,.18);
   --primary:#000;
   --success:#1bbf6b;
   --warning:#ff9800;
@@ -110,57 +108,11 @@ export default function DoctorOverview() {
 html,body{height:100%;margin:0}
 body{
   font-family:"Segoe UI",Tahoma,Verdana,sans-serif;
-  background-image:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+  background-image:url("/assets/bg.jpg");
   background-size:cover;
   background-position:center;
   color:#111;
 }
-.layout{display:flex;height:100vh;padding:24px;gap:20px}
-.sidebar{width:260px;background:var(--glass-bg);backdrop-filter:blur(14px);box-shadow:var(--glass-shadow);border-radius:20px;padding:24px 18px}
-.sidebar h2{text-align:center;margin-bottom:22px}
-.nav a{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;margin-bottom:8px;font-weight:600;text-decoration:none;color:#111}
-.nav a:hover,.nav a.active{background:rgba(0,0,0,.85);color:#fff}
-.main{flex:1;display:flex;flex-direction:column;gap:20px}
-.content{flex:1;background:var(--glass-bg);backdrop-filter:blur(14px);box-shadow:var(--glass-shadow);border-radius:22px;padding:28px;overflow:auto}
-.overview-section{margin-top:20px}
-.overview-section h2{font-size:20px;font-weight:700;margin-bottom:16px}
-.overview-table{
-  width:100%;
-  border-collapse:collapse;
-  background:rgba(255,255,255,.65);
-  backdrop-filter:blur(14px);
-  border-radius:12px;
-  overflow:hidden;
-  box-shadow:0 18px 35px rgba(0,0,0,.18);
-}
-.overview-table th, .overview-table td{
-  padding:12px 16px;
-  text-align:left;
-  border-bottom:1px solid rgba(0,0,0,.1);
-}
-.overview-table th{
-  background:rgba(11,92,255,.1);
-  font-weight:700;
-}
-.overview-table tr:hover{
-  background:rgba(0,0,0,.05);
-  cursor:pointer;
-}
-.section-tabs{
-  display:flex;
-  gap:16px;
-  margin-bottom:16px;
-}
-.section-tab{
-  padding:8px 16px;
-  border-radius:999px;
-  background:rgba(255,255,255,.6);
-  cursor:pointer;
-  font-weight:600;
-  transition:.25s;
-  border:none;
-}
-.section-tab.active{background:var(--primary);color:#fff}
 .filters{
   display:flex;
   gap:12px;

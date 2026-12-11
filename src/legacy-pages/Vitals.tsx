@@ -2,6 +2,7 @@
 
 ﻿import React, { useEffect, useState } from "react";
 import API from "@/lib/api";
+import { confirmDialog } from "@/lib/confirm";
 import { crudThemeStyles } from "@/styles/crudThemeStyles";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
@@ -110,7 +111,7 @@ export default function Vitals() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm("Delete this vitals record?")) return;
+    if (!await confirmDialog("Delete this vitals record?")) return;
     try {
       await API.delete(`/vitals/${id}/`);
       if (editingId === id) clearForm();
@@ -215,18 +216,8 @@ export default function Vitals() {
         {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
       )}
-      <p className="status-msg">{status}</p>
-      <section
-        style={{
-          background: "rgba(255,255,255,.72)",
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          borderRadius: 18,
-          padding: 18,
-          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
-          marginTop: 14,
-        }}
-      >
+      <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
+      <section className="crud-panel">
         <div
           style={{
             display: "flex",

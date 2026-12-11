@@ -83,7 +83,7 @@ export default function Contact() {
           min-height: 100vh;
           min-height: 100dvh;
           background-color: #111;
-          background-image: url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+          background-image: url("/assets/bg.jpg");
           background-size: cover;
           background-position: center;
           background-repeat: no-repeat;

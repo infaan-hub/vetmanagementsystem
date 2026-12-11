@@ -51,7 +51,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-image: url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+  background-image: url("/assets/bg.jpg");
   background-size: cover;
   background-position: center;
   background-repeat: repeat;

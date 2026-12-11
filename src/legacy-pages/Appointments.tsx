@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "@/lib/confirm";
 import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
@@ -94,7 +95,7 @@ export default function Appointments() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm("Delete this appointment?")) return;
+    if (!await confirmDialog("Delete this appointment?")) return;
     try {
       await API.delete(`/appointments/${id}/`);
       if (editingId === id) clearForm();
@@ -143,7 +144,7 @@ export default function Appointments() {
           display:flex;
           gap:20px;
           padding:20px;
-          background-image:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg");
+          background-image:url("/assets/bg.jpg");
           background-size:cover;
           background-position:center;
           background-repeat:repeat;

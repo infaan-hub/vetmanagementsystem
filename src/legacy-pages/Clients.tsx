@@ -112,7 +112,7 @@ export default function Clients() {
   return (
     <div className="layout">
       <style>{`
-        .layout{display:flex;gap:20px;padding:24px;min-height:100vh;background:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg") center/cover}
+        .layout{display:flex;gap:20px;padding:24px;min-height:100vh;background:url("/assets/bg.jpg") center/cover}
         .sidebar{display:flex;flex-direction:column;width:260px;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:20px}
         .nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-decoration:none;color:#111;font-weight:700;margin-bottom:8px}
         .nav a.active,.nav a:hover{background:#000;color:#fff}

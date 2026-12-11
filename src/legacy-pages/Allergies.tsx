@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { confirmDialog } from "@/lib/confirm";
 import API from "@/lib/api";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
@@ -75,7 +76,7 @@ export default function Allergies() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm("Delete this allergy?")) return;
+    if (!await confirmDialog("Delete this allergy?")) return;
     try {
       await API.delete(`/allergies/${id}/`);
       if (editingId === id) clearForm();
@@ -123,7 +124,7 @@ export default function Allergies() {
   return (
     <div className="layout">
       <style>{`
-        .layout{display:flex;gap:20px;padding:24px;min-height:100vh;background:url("https://i.pinimg.com/736x/f8/ad/d5/f8add51acaad02b06db9c2c8b1483898.jpg") center/cover}
+        .layout{display:flex;gap:20px;padding:24px;min-height:100vh;background:url("/assets/bg.jpg") center/cover}
         .sidebar{width:260px;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:20px}
         .nav a{display:block;padding:10px 12px;border-radius:12px;text-decoration:none;color:#111;font-weight:700;margin-bottom:8px}
         .nav a.active,.nav a:hover{background:#000;color:#fff}
@@ -213,17 +214,7 @@ export default function Allergies() {
         )}
         {status ? <p style={{ margin: "8px 2px 0", fontWeight: 700 }}>{status}</p> : null}
 
-              <section
-        style={{
-          background: "rgba(255,255,255,.72)",
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          borderRadius: 18,
-          padding: 18,
-          boxShadow: "0 18px 40px rgba(0,0,0,.18)",
-          marginTop: 14,
-        }}
-      >
+              <section className="crud-panel">
         <div
           style={{
             display: "flex",
