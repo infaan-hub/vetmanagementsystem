@@ -484,6 +484,34 @@ export default function Patients() {
     }
   }
 
+  function exportPatientsCsv() {
+    if (!patients.length) return;
+    const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows: any[][] = [
+      ["ID", "Name", "Species", "Breed", "Color", "Gender", "Date of Birth", "Weight", "Customer", "Customer Email"],
+      ...patients.map((p: any) => [
+        p.id ?? "",
+        p.name ?? "",
+        p.species ?? "",
+        p.breed ?? "",
+        p.color ?? "",
+        p.gender ?? "",
+        p.date_of_birth || p.dob || p.birth_date || "",
+        p.weight ?? "",
+        p.customer_name || p.customer?.full_name || p.customer?.username || (typeof p.customer === "object" ? "" : p.customer ?? ""),
+        p.customer_email || p.customer?.email || "",
+      ]),
+    ];
+    const csv = rows.map((r) => r.map(esc).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "patients.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="crud-page">
       <style>{crudThemeStyles}</style>
@@ -775,9 +803,31 @@ export default function Patients() {
             {showRegisterForm ? "Hide form" : "+ Register Patient"}
           </button>
           ) : null}
+          <button
+            type="button"
+            onClick={exportPatientsCsv}
+            disabled={patients.length === 0}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              backgroundColor: "#fff",
+              color: "#111",
+              fontWeight: 700,
+              cursor: patients.length === 0 ? "not-allowed" : "pointer",
+              opacity: patients.length === 0 ? 0.55 : 1,
+            }}
+          >
+            Export CSV
+          </button>
         </div>
         {patients.length === 0 ? (
-          <p style={{ margin: 0, color: "#555" }}>No patients yet.</p>
+          <p style={{ margin: 0, color: "#555" }}>
+            {patientSearch ? `No patients match "${patientSearch}".` : "No patients yet — add one with the form above 🐾"}
+          </p>
         ) : null}
       <div className="crud-list">
         {patients.map((p) => (

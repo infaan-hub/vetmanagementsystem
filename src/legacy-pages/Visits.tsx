@@ -245,6 +245,12 @@ export default function Visits() {
     });
   }
 
+  function nowLocalInput() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   function handleChange(e) {
     const { name, value } = e.target;
     const next = { ...form, [name]: value };
@@ -256,7 +262,16 @@ export default function Visits() {
     if (name === "visit_source" && value !== "Appointment") {
       next.appointment = "";
     }
-    setForm(next);
+    // Convenience: once a start time is set, prefill Ended At in the form
+    // state with the current time (still editable). The prefill is NOT part
+    // of the auto-advance check below, so setting Start alone never jumps
+    // to Allocation — advancing happens on the next field change.
+    const stateNext = { ...next };
+    if (name === "started_at" && value && !stateNext.ended_at) {
+      const now = nowLocalInput();
+      stateNext.ended_at = now >= value ? now : value;
+    }
+    setForm(stateNext);
     if (step === 1) advanceToPriority(next);
     else if (step === 2) advanceToAllocation(next);
   }

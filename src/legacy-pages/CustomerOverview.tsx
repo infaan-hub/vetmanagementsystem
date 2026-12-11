@@ -105,6 +105,62 @@ export default function CustomerOverview() {
     }
   }
 
+  // Weight trend: group weigh-ins per patient (kg preferred, lbs converted)
+  // for a simple line chart above the vitals table.
+  const weightGroups: { label: string; points: { date: string; kg: number }[] }[] = (() => {
+    const byPatient = new Map<string, { label: string; points: { date: string; kg: number }[] }>();
+    for (const v of data.vitals || []) {
+      const kgRaw = v.weight_kg != null && v.weight_kg !== "" ? Number(v.weight_kg) : null;
+      const lbsRaw = v.weight_lbs != null && v.weight_lbs !== "" ? Number(v.weight_lbs) : null;
+      const kg = kgRaw != null && !Number.isNaN(kgRaw) ? kgRaw : lbsRaw != null && !Number.isNaN(lbsRaw) ? lbsRaw / 2.20462 : null;
+      if (kg == null || !v.recorded_at) continue;
+      const key = String(v.patient?.id ?? v.patient ?? v.patient_name ?? "pet");
+      if (!byPatient.has(key)) {
+        byPatient.set(key, { label: v.patient_name || v.patient?.name || "Pet", points: [] });
+      }
+      byPatient.get(key)!.points.push({ date: String(v.recorded_at), kg });
+    }
+    return [...byPatient.values()]
+      .map((g) => ({ ...g, points: g.points.sort((a, b) => a.date.localeCompare(b.date)) }))
+      .filter((g) => g.points.length >= 2);
+  })();
+
+  function WeightChart({ label, points }: { label: string; points: { date: string; kg: number }[] }) {
+    const W = 640;
+    const H = 200;
+    const P = 36;
+    const weights = points.map((p) => p.kg);
+    let min = Math.min(...weights);
+    let max = Math.max(...weights);
+    if (min === max) { min -= 1; max += 1; }
+    const pad = (max - min) * 0.15;
+    min -= pad;
+    max += pad;
+    const xy = points.map((p, i) => {
+      const x = P + (points.length === 1 ? (W - 2 * P) / 2 : (i * (W - 2 * P)) / (points.length - 1));
+      const y = H - P - ((p.kg - min) / (max - min)) * (H - 2 * P);
+      return { x, y, ...p };
+    });
+    const fmtDate = (d: string) => new Date(d).toLocaleDateString();
+    return (
+      <figure style={{ margin: "0 0 18px" }}>
+        <figcaption style={{ fontWeight: 700, marginBottom: 6 }}>{label} — weight trend (kg)</figcaption>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Weight trend for ${label}`} style={{ background: "rgba(255,255,255,.6)", borderRadius: 14, border: "1px solid rgba(0,0,0,.08)" }}>
+          <polyline fill="none" stroke="#111" strokeWidth="2.5" points={xy.map((p) => `${p.x},${p.y}`).join(" ")} />
+          {xy.map((p, i) => (
+            <g key={i}>
+              <circle cx={p.x} cy={p.y} r="4" fill="#111" />
+              <text x={p.x} y={p.y - 10} textAnchor="middle" fontSize="12" fontWeight="700" fill="#111">{p.kg.toFixed(1)}</text>
+              {(i === 0 || i === xy.length - 1) && (
+                <text x={p.x} y={H - 10} textAnchor="middle" fontSize="11" fill="#444">{fmtDate(p.date)}</text>
+              )}
+            </g>
+          ))}
+        </svg>
+      </figure>
+    );
+  }
+
   return (
     <div className="layout">
       <style>{`
@@ -267,6 +323,9 @@ body{
           {activeTab === "vitals" ? (
             <div className="overview-section" id="vitals-tab">
               <h2>Vitals 🐾</h2>
+              {weightGroups.map((g) => (
+                <WeightChart key={g.label} label={g.label} points={g.points} />
+              ))}
               <table className="overview-table">
                 <thead>
                   <tr>
