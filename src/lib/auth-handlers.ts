@@ -38,8 +38,8 @@ async function loginResponse(user: User, req: Request) {
   return appendAuthCookies(res, req, tokens);
 }
 
-// POST /api/register/ and /api/client/register/ — customer registration
-export async function clientRegister(req: Request) {
+// POST /api/register/ and /api/customer/register/ — customer registration
+export async function customerRegister(req: Request) {
   try {
     const { fields: f } = await parseBody(req);
     const username = str(f.username);
@@ -66,7 +66,7 @@ export async function clientRegister(req: Request) {
         isStaff: false,
       },
     });
-    await prisma.client.create({
+    await prisma.customer.create({
       data: { userId: user.id, fullName, phone: str(f.phone) || "" },
     });
     return json(
@@ -82,7 +82,7 @@ export async function clientRegister(req: Request) {
 }
 
 // POST /api/login/ — customer login (rejects doctor accounts, as before)
-export async function clientLogin(req: Request) {
+export async function customerLogin(req: Request) {
   try {
     const { fields: f } = await parseBody(req);
     if (!str(f.username) || !str(f.password)) return detailError(400, "Missing username or password");
@@ -334,7 +334,7 @@ export async function passwordResetConfirm(req: Request) {
   }
 }
 
-function profilePayload(user: User, client: { id: number } | null) {
+function profilePayload(user: User, customer: { id: number } | null) {
   return {
     id: user.id,
     username: user.username,
@@ -343,24 +343,24 @@ function profilePayload(user: User, client: { id: number } | null) {
     phone: user.phone || "",
     address: user.address || "",
     role: roleOf(user),
-    client_id: client?.id ?? user.clientId ?? null,
+    customer_id: customer?.id ?? user.customerId ?? null,
   };
 }
 
-// GET /api/profile/ — current user's profile (+ linked client profile).
+// GET /api/profile/ — current user's profile (+ linked customer profile).
 export async function getProfile(req: Request) {
   try {
     const user = await getUserFromRequest(req);
     if (!user) return detailError(401, "Authentication credentials were not provided.");
-    const client = await prisma.client.findFirst({ where: { userId: user.id } });
-    return json(profilePayload(user, client));
+    const customer = await prisma.customer.findFirst({ where: { userId: user.id } });
+    return json(profilePayload(user, customer));
   } catch (e) {
     return handleError(e);
   }
 }
 
 // PATCH /api/profile/ — update full name / email / phone / address
-// (mirrored onto the client profile for customers).
+// (mirrored onto the customer profile for customers).
 export async function updateProfile(req: Request) {
   try {
     const user = await getUserFromRequest(req);
@@ -380,17 +380,17 @@ export async function updateProfile(req: Request) {
     if (f.address !== undefined) data.address = str(f.address) || null;
 
     const updated = await prisma.user.update({ where: { id: user.id }, data });
-    const client = await prisma.client.findFirst({ where: { userId: user.id } });
-    let clientRow = client;
+    const customer = await prisma.customer.findFirst({ where: { userId: user.id } });
+    let clientRow = customer;
     if (fullName !== undefined || f.phone !== undefined) {
       const clientData = {
         ...(fullName !== undefined ? { fullName } : {}),
         ...(f.phone !== undefined ? { phone: str(f.phone) || "" } : {}),
       };
-      if (client) {
-        clientRow = await prisma.client.update({ where: { id: client.id }, data: clientData });
+      if (customer) {
+        clientRow = await prisma.customer.update({ where: { id: customer.id }, data: clientData });
       } else if (!user.isStaff && !user.isSuperuser) {
-        clientRow = await prisma.client.create({
+        clientRow = await prisma.customer.create({
           data: { userId: user.id, fullName: fullName ?? user.fullName ?? user.username, phone: str(f.phone) || user.phone || "" },
         });
       }

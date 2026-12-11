@@ -112,9 +112,9 @@ export default function Profile() {
         {info && (
           <p style={{ margin: "0 0 16px", color: "#333", fontSize: "14px" }}>
             Username: <strong>{info.username}</strong> · Role: <strong>{info.role}</strong>
-            {info.client_id ? (
+            {info.customer_id ? (
               <>
-                {" "}· Customer ID: <strong>{info.client_id}</strong>
+                {" "}· Customer ID: <strong>{info.customer_id}</strong>
               </>
             ) : null}
           </p>

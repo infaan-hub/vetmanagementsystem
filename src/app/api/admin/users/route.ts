@@ -21,7 +21,7 @@ function serializeUser(u: any) {
     phone: u.phone || "",
     role: u.isSuperuser ? "admin" : u.isStaff ? "doctor" : "customer",
     is_active: u.isActive,
-    client_id: u.clients?.[0]?.id ?? null,
+    customer_id: u.customers?.[0]?.id ?? null,
     created_at: iso(u.createdAt),
   };
 }
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     if (error) return error;
     const users = await prisma.user.findMany({
       orderBy: { id: "asc" },
-      include: { clients: true },
+      include: { customers: true },
     });
     return json(users.map(serializeUser));
   } catch (e) {
@@ -81,14 +81,14 @@ export async function POST(req: Request) {
         data: { userId: user.id, specialization: "", phone },
       });
     } else {
-      await prisma.client.create({
+      await prisma.customer.create({
         data: { userId: user.id, fullName, phone },
       });
     }
 
     const created = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
-      include: { clients: true },
+      include: { customers: true },
     });
     return json(serializeUser(created), 201);
   } catch (e) {

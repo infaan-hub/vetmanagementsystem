@@ -64,14 +64,13 @@ API.interceptors.response.use(
 // ------------------
 export const getPatients = () => API.get("patients/");
 export const getVisits = () => API.get("visits/");
-export const getClients = () => API.get("clients/");
+export const getCustomers = () => API.get("customers/");
 export const getAppointments = () => API.get("appointments/");
 export const getReceipts = () => API.get("receipts/");
 export const getMedications = () => API.get("medications/");
 export const getDocuments = () => API.get("documents/");
-export const getAllergies = () => API.get("allergies/");
 export const getTreatments = () => API.get("treatments/");
-export const getOverview = () => API.get("overview_customer/"); // client overview
+export const getOverview = () => API.get("overview_customer/"); // customer overview
 
 // ------------------
 // Login/logout helpers. Tokens travel only in httpOnly cookies set by the

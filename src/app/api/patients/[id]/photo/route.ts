@@ -1,14 +1,14 @@
 import { getUserFromRequest } from "@/lib/auth";
-import { clientForUser, fetchScoped, resources } from "@/lib/resources";
+import { customerForUser, fetchScoped, resources } from "@/lib/resources";
 import { detailError, handleError } from "@/lib/http";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const user = await getUserFromRequest(req);
     if (!user) return detailError(401, "Authentication credentials were not provided.");
-    const client = user.isStaff ? null : await clientForUser(user);
+    const customer = user.isStaff ? null : await customerForUser(user);
     const { id } = await ctx.params;
-    const row = await fetchScoped(resources.patients, Number(id), user, client);
+    const row = await fetchScoped(resources.patients, Number(id), user, customer);
     if (!row || !row.photoData || !row.photoData.startsWith("data:image/")) return detailError(404, "Not found.");
     const [meta, b64] = row.photoData.split(",", 2);
     const mime = /data:([^;]+)/.exec(meta)?.[1] || "image/jpeg";

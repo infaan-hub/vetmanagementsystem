@@ -11,10 +11,9 @@ const NAV_ITEMS = [
   { label: "Overview", icon: "overview", href: "/doctor/overview" },
   { label: "Patients", icon: "patients", href: "/patients" },
   { label: "Appointments", icon: "appointments", href: "/appointments" },
-  { label: "Customers", icon: "clients", href: "/doctor/customer" },
+  { label: "Customers", icon: "customers", href: "/doctor/customer" },
   { label: "Visits", icon: "visits", href: "/doctor/visits" },
   { label: "Treatments", icon: "treatments", href: "/doctor/treatments" },
-  { label: "Allergies", icon: "allergies", href: "/doctor/allergies" },
   { label: "Vitals", icon: "vitals", href: "/doctor/vitals" },
   { label: "Medical Notes", icon: "medical-notes", href: "/doctor/medical-notes" },
   { label: "Medications", icon: "medications", href: "/doctor/medications" },
@@ -46,11 +45,11 @@ function toList(data: any): any[] {
 }
 
 function belongsToCustomer(row: any, customerId: number): boolean {
-  const raw = row?.client?.id ?? row?.client ?? row?.clientId ?? row?.client_id;
+  const raw = row?.customer?.id ?? row?.customer ?? row?.customerId ?? row?.customer_id;
   return String(raw ?? "") === String(customerId);
 }
 
-export default function Clients() {
+export default function Customers() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
@@ -61,7 +60,7 @@ export default function Clients() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const res = await API.get("/clients/");
+        const res = await API.get("/customers/");
         setCustomers(toList(res.data));
       } catch (err) {
         console.error(err);
@@ -79,7 +78,7 @@ export default function Clients() {
     setDetailsLoading(true);
     try {
       const [oneRes, patientsRes, appointmentsRes, receiptsRes] = await Promise.allSettled([
-        API.get(`/clients/${customer.id}/`),
+        API.get(`/customers/${customer.id}/`),
         API.get("/patients/"),
         API.get("/appointments/"),
         API.get("/receipts/"),

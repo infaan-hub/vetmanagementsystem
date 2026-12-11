@@ -47,7 +47,7 @@ async function call(method, path, { token, body } = {}) {
 await call("POST", "/api/register/", { body: { username: "smoketest_patientcust", email: "smoketest_patientcust@test.local", password: "TestPass123!", full_name: "Patient Cust" } });
 const loginRes = await call("POST", "/api/login/", { body: { username: "smoketest_patientcust", password: "TestPass123!" } });
 check("customer login", loginRes.status === 200, loginRes.text);
-const custClientsRes = await call("GET", "/api/clients/", { token: loginRes.data.access });
+const custClientsRes = await call("GET", "/api/customers/", { token: loginRes.data.access });
 const customerClientId = custClientsRes.data?.[0]?.id;
 const cust = loginRes.data.access;
 
@@ -157,9 +157,9 @@ check("edit: gender updated to Male via process", edited?.gender === "Male", JSO
 await ensureStaffUser("smoketest_patientdoc", "smoketest_patientdoc@test.local", "Patient Doc");
 const docLogin = await call("POST", "/api/doctor/login/", { body: { username: "smoketest_patientdoc", password: "TestPass123!" } });
 const docTok = docLogin.data.access;
-const docCreate = await call("POST", "/api/patients/", { token: docTok, body: { name: "DoctorPet", species: "Cat", breed: "Siamese", color: "White", gender: "Female", client: customerClientId } });
-check("api: doctor can create patient for selected customer (no 403)", docCreate.status === 201 && docCreate.data.client === customerClientId, docCreate.text);
-const docNoClient = await call("POST", "/api/patients/", { token: docTok, body: { name: "NoClient", species: "Cat", gender: "Male", client: "" } });
+const docCreate = await call("POST", "/api/patients/", { token: docTok, body: { name: "DoctorPet", species: "Cat", breed: "Siamese", color: "White", gender: "Female", customer: customerClientId } });
+check("api: doctor can create patient for selected customer (no 403)", docCreate.status === 201 && docCreate.data.customer === customerClientId, docCreate.text);
+const docNoClient = await call("POST", "/api/patients/", { token: docTok, body: { name: "NoClient", species: "Cat", gender: "Male", customer: "" } });
 check("api: doctor without customer -> 400 (not 403)", docNoClient.status === 400, docNoClient.text);
 
 await page.goto(BASE + "/login/", { waitUntil: "domcontentloaded" });
@@ -175,17 +175,17 @@ await page.type('input[name="species"]', "Dog");
 await page.type('input[name="breed"]', "Poodle");
 await page.type('input[name="color"]', "Grey");
 await uploadPhoto();
-await page.waitForFunction(() => location.pathname.includes("/patients/physically") && !!document.querySelector('select[name="client"]'), { timeout: 15000 });
+await page.waitForFunction(() => location.pathname.includes("/patients/physically") && !!document.querySelector('select[name="customer"]'), { timeout: 15000 });
 check("doctor UI: auto-advance + customer select shown", true);
-await page.waitForFunction((cid) => [...document.querySelectorAll('select[name="client"] option')].some(o => o.value === cid), { timeout: 20000 }, String(customerClientId)).catch(() => {});
-await page.select('select[name="client"]', String(customerClientId));
+await page.waitForFunction((cid) => [...document.querySelectorAll('select[name="customer"] option')].some(o => o.value === cid), { timeout: 20000 }, String(customerClientId)).catch(() => {});
+await page.select('select[name="customer"]', String(customerClientId));
 await page.select('select[name="gender"]', "Male");
 await clickBtn("Add Patient");
 await page.waitForFunction(() => (location.pathname === "/patients/" || location.pathname === "/patients") && [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Patient added")), { timeout: 60000 }).catch(() => {});
 check("doctor UI: Add Patient works (no 403)", page.url().includes("/patients") && !page.url().includes("/physically") && (await page.evaluate(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Patient added")))), page.url());
 const docPats = await call("GET", "/api/patients/", { token: docTok });
 const docUI = (docPats.data || []).find(p => p.name === "DoctorPetUI");
-check("doctor UI: patient created for selected customer", !!docUI && docUI.client === customerClientId, (JSON.stringify(docUI) || "undefined").slice(0, 250));
+check("doctor UI: patient created for selected customer", !!docUI && docUI.customer === customerClientId, (JSON.stringify(docUI) || "undefined").slice(0, 250));
 
 console.log(`\nPATIENT PROCESS RESULT: ${pass} passed, ${fail} failed`);
 await browser.close();

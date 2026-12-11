@@ -26,7 +26,7 @@ export default function CustomerRegister() {
 
     try {
       try {
-        await API.post("/client/register/", form);
+        await API.post("/customer/register/", form);
       } catch (err) {
         // Fallback to auth endpoint used by backend auth_views
         if (err?.response?.status === 404) {
@@ -108,7 +108,7 @@ export default function CustomerRegister() {
           Customer Registration🐾
         </h1>
         <p style={{ margin: "0 0 16px", color: "rgba(255,255,255,0.85)", fontSize: "14px" }}>
-          Create a new account to access your client dashboard
+          Create a new account to access your customer dashboard
         </p>
 
         {error && (

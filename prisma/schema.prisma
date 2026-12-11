@@ -22,7 +22,7 @@ model User {
   lastName    String    @default("") @map("last_name") @db.VarChar(150)
   phone       String?   @db.VarChar(20)
   address     String?   @db.Text
-  clientId    String?   @unique @map("client_id") @db.VarChar(10)
+  customerId  String?   @unique @map("customer_id") @db.VarChar(10)
   isStaff     Boolean   @default(false) @map("is_staff")
   isSuperuser Boolean   @default(false) @map("is_superuser")
   isActive    Boolean   @default(true) @map("is_active")
@@ -31,12 +31,12 @@ model User {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  doctorProfile DoctorProfile?
-  clients       Client[]
-  updatedVisits Visit[]        @relation("VisitUpdatedBy")
-  refreshTokens RefreshToken[]
+  doctorProfile       DoctorProfile?
+  customers           Customer[]
+  updatedVisits       Visit[]              @relation("VisitUpdatedBy")
+  refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
-  notifications Notification[]
+  notifications       Notification[]
 
   @@map("users")
 }
@@ -53,26 +53,25 @@ model DoctorProfile {
   @@map("doctor_profiles")
 }
 
-model Client {
+model Customer {
   id       Int    @id @default(autoincrement())
   userId   Int    @map("user_id")
   fullName String @map("full_name") @db.VarChar(255)
   phone    String @default("") @db.VarChar(20)
 
-  user           User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  patients       Patient[]
-  appointments   Appointment[]
-  receipts       Receipt[]
-  communications ClientCommunicationNote[]
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patients     Patient[]
+  appointments Appointment[]
+  receipts     Receipt[]
 
   @@index([userId])
-  @@map("clients")
+  @@map("customers")
 }
 
 model Patient {
   id          Int       @id @default(autoincrement())
   patientId   String    @unique @map("patient_id") @db.VarChar(20)
-  clientId    Int       @map("client_id")
+  customerId  Int       @map("customer_id")
   name        String    @db.VarChar(100)
   species     String    @db.VarChar(50)
   breed       String?   @db.VarChar(100)
@@ -85,28 +84,14 @@ model Patient {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  client       Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  allergies    AllergyAlert[]
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
   visits       Visit[]
   documents    Document[]
   appointments Appointment[]
   vitals       VitalSign[]
 
-  @@index([clientId])
+  @@index([customerId])
   @@map("patients")
-}
-
-model AllergyAlert {
-  id            Int      @id @default(autoincrement())
-  patientId     Int      @map("patient_id")
-  description   String   @db.Text
-  severityLevel String?  @map("severity_level") @db.VarChar(50)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
-
-  @@index([patientId])
-  @@map("allergy_alerts")
 }
 
 model Visit {
@@ -146,18 +131,20 @@ model Visit {
 }
 
 model VitalSign {
-  id          Int      @id @default(autoincrement())
-  visitId     Int?     @map("visit_id")
+  id                 Int      @id @default(autoincrement())
+  visitId            Int?     @map("visit_id")
   // Patient-only vitals (no visit selected in the UI) are kept via this FK.
-  patientId   Int?     @map("patient_id")
-  weightLbs   Decimal? @map("weight_lbs") @db.Decimal(6, 2)
-  weightOz    Decimal? @map("weight_oz") @db.Decimal(6, 2)
-  weightKg    Decimal? @map("weight_kg") @db.Decimal(6, 2)
-  temperature Decimal? @db.Decimal(4, 1)
-  respiration Int?
-  heartRate   Int?     @map("heart_rate")
-  notes       String?  @db.Text
-  recordedAt  DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  patientId          Int?     @map("patient_id")
+  weightLbs          Decimal? @map("weight_lbs") @db.Decimal(6, 2)
+  weightOz           Decimal? @map("weight_oz") @db.Decimal(6, 2)
+  weightKg           Decimal? @map("weight_kg") @db.Decimal(6, 2)
+  temperature        Decimal? @db.Decimal(4, 1)
+  respiration        Int?
+  heartRate          Int?     @map("heart_rate")
+  notes              String?  @db.Text
+  allergyDescription String?  @map("allergy_description") @db.Text
+  allergySeverity    String?  @map("allergy_severity") @db.VarChar(50)
+  recordedAt         DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
 
   visit   Visit?   @relation(fields: [visitId], references: [id], onDelete: Cascade)
   patient Patient? @relation(fields: [patientId], references: [id], onDelete: Cascade)
@@ -165,19 +152,6 @@ model VitalSign {
   @@index([visitId])
   @@index([patientId])
   @@map("vital_signs")
-}
-
-model ClientCommunicationNote {
-  id        Int      @id @default(autoincrement())
-  clientId  Int      @map("client_id")
-  message   String   @db.Text
-  date      DateTime @default(now()) @db.Timestamptz(6)
-  savedById Int?     @map("saved_by_id")
-
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-
-  @@index([clientId])
-  @@map("client_communication_notes")
 }
 
 model ClientNote {
@@ -208,16 +182,16 @@ model Medication {
 }
 
 model Document {
-  id           Int      @id @default(autoincrement())
-  patientId    Int      @map("patient_id")
+  id           Int       @id @default(autoincrement())
+  patientId    Int       @map("patient_id")
   // Rabies Certificate | Spay/Neuter Certificate | Referral | Other
-  documentType String   @map("document_type") @db.VarChar(50)
-  file         String?  @db.VarChar(255)
-  fileName     String?  @map("file_name") @db.VarChar(255)
-  mimeType     String?  @map("mime_type") @db.VarChar(120)
-  fileData     String?  @map("file_data") @db.Text
-  description  String?  @db.Text
-  issuedDate   DateTime @map("issued_date") @db.Date
+  documentType String    @map("document_type") @db.VarChar(50)
+  file         String?   @db.VarChar(255)
+  fileName     String?   @map("file_name") @db.VarChar(255)
+  mimeType     String?   @map("mime_type") @db.VarChar(120)
+  fileData     String?   @map("file_data") @db.Text
+  description  String?   @db.Text
+  issuedDate   DateTime  @map("issued_date") @db.Date
   expiryDate   DateTime? @map("expiry_date") @db.Date
 
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
@@ -240,22 +214,22 @@ model TreatmentPlan {
 }
 
 model Appointment {
-  id        Int      @id @default(autoincrement())
-  patientId Int      @map("patient_id")
-  clientId  Int      @map("client_id")
-  date      DateTime @db.Timestamptz(6)
-  reason    String?  @db.Text
+  id         Int      @id @default(autoincrement())
+  patientId  Int      @map("patient_id")
+  customerId Int      @map("customer_id")
+  date       DateTime @db.Timestamptz(6)
+  reason     String?  @db.Text
   // Scheduled | Completed | Cancelled | No-show
-  status    String   @default("Scheduled") @db.VarChar(20)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  status     String   @default("Scheduled") @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  client     Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  visits     Visit[] @relation("VisitAppointment")
-  nextVisits Visit[] @relation("VisitNextAppointment")
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visits     Visit[]  @relation("VisitAppointment")
+  nextVisits Visit[]  @relation("VisitNextAppointment")
 
   @@index([patientId])
-  @@index([clientId])
+  @@index([customerId])
   @@map("appointments")
 }
 
@@ -271,17 +245,17 @@ model ContactMessage {
 }
 
 model Receipt {
-  id        Int      @id @default(autoincrement())
-  clientId  Int      @map("client_id")
-  amount    Decimal  @db.Decimal(10, 2)
-  date      DateTime @db.Date
+  id         Int      @id @default(autoincrement())
+  customerId Int      @map("customer_id")
+  amount     Decimal  @db.Decimal(10, 2)
+  date       DateTime @db.Date
   // Pending | Paid | Cancelled
-  status    String   @default("Pending") @db.VarChar(20)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  status     String   @default("Pending") @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  @@index([clientId])
+  @@index([customerId])
   @@map("receipts")
 }
 

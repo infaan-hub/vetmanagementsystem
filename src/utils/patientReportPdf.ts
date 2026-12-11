@@ -26,10 +26,10 @@ export function getPatientIdFromRecord(sectionKey, item, visitPatientMap) {
 }
 
 export async function loadPatientReportData(API, patientId) {
-  // Phase 1: the patient detail (includes photo data) + clients list.
+  // Phase 1: the patient detail (includes photo data) + customers list.
   const [patientRes, clientsRes] = await Promise.allSettled([
     API.get(`/patients/${patientId}/`),
-    API.get("/clients/"),
+    API.get("/customers/"),
   ]);
   let patient = patientRes.status === "fulfilled" ? patientRes.value.data : null;
   if (!patient || Array.isArray(patient)) {
@@ -37,13 +37,13 @@ export async function loadPatientReportData(API, patientId) {
     const patients = listRes ? toList(listRes.data) : [];
     patient = patients.find((p) => normalizeId(p.id ?? p.patient_id) === normalizeId(patientId)) || patient;
   }
-  const clients = clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : [];
-  const patientClientId = normalizeId(patient?.client?.id ?? patient?.client_id ?? patient?.client);
+  const customers = clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : [];
+  const patientClientId = normalizeId(patient?.customer?.id ?? patient?.customer_id ?? patient?.customer);
 
   // Phase 2: only this patient's sections, filtered server-side.
   const pid = encodeURIComponent(String(patientId));
   const sectionUrls = {
-    allergies: `/allergies/?patient=${pid}`,
+    allergies: `/vitals/?patient=${pid}`,
     visits: `/visits/?patient=${pid}`,
     vitals: `/vitals/?patient=${pid}`,
     medical_notes: `/medical-notes/?patient=${pid}`,
@@ -51,7 +51,7 @@ export async function loadPatientReportData(API, patientId) {
     documents: `/documents/?patient=${pid}`,
     treatments: `/treatments/?patient=${pid}`,
     appointments: `/appointments/?patient=${pid}`,
-    receipts: patientClientId ? `/receipts/?client=${encodeURIComponent(patientClientId)}` : "/receipts/",
+    receipts: patientClientId ? `/receipts/?customer=${encodeURIComponent(patientClientId)}` : "/receipts/",
   };
   const keys = Object.keys(sectionUrls);
   const sectionResults = await Promise.allSettled(keys.map((k) => API.get(sectionUrls[k])));
@@ -73,25 +73,27 @@ export async function loadPatientReportData(API, patientId) {
     const items = r.status === "fulfilled" ? toList(r.value.data) : [];
     if (key === "receipts") {
       sections[key] = items.filter((x) => {
-        const receiptClientId = normalizeId(x.client?.id ?? x.client_id ?? x.client);
+        const receiptClientId = normalizeId(x.customer?.id ?? x.customer_id ?? x.customer);
         return receiptClientId && receiptClientId === patientClientId;
       });
     } else {
       sections[key] = items.filter(
-        (x) => normalizeId(getPatientIdFromRecord(key, x, visitPatientMap)) === normalizeId(patientId)
+        (x) =>
+          normalizeId(getPatientIdFromRecord(key, x, visitPatientMap)) === normalizeId(patientId) &&
+          (key !== "allergies" || x.allergy_description || x.allergy)
       );
     }
   });
 
-  const clientId = patient?.client?.id ?? patient?.client_id ?? patient?.client;
-  const client = clients.find((c) => normalizeId(c.id ?? c.client_id) === normalizeId(clientId)) || null;
+  const customerId = patient?.customer?.id ?? patient?.customer_id ?? patient?.customer;
+  const customer = customers.find((c) => normalizeId(c.id ?? c.customer_id) === normalizeId(customerId)) || null;
 
-  return { patient, client, sections };
+  return { patient, customer, sections };
 }
 
 function sectionLine(sectionKey, row) {
   if (sectionKey === "allergies") {
-    return `Severity: ${row.severity_level || "-"} | ${row.description || row.notes || "-"}`;
+    return `Severity: ${row.allergy_severity || row.severity_level || "-"} | ${row.allergy_description || row.allergy || row.description || row.notes || "-"}`;
   }
   if (sectionKey === "visits") {
     return `Date: ${row.visit_date || "-"} | Type: ${row.visit_type || "-"} | Priority: ${row.priority || "-"} | Notes: ${row.notes || row.reason || "-"}`;
@@ -187,7 +189,7 @@ async function ensureJsPdf() {
   return (window as any).jspdf.jsPDF;
 }
 
-export async function generatePatientReportPdf({ patient, client, sections }) {
+export async function generatePatientReportPdf({ patient, customer, sections }) {
   if (!patient) throw new Error("Patient not found");
   const jsPDFClass = await ensureJsPdf();
   const doc = new jsPDFClass({ unit: "pt", format: "a4" });
@@ -336,7 +338,7 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
   }
   y = Math.max(y, photoBottom + 8);
 
-  drawSectionTitle("Patient & Client Details");
+  drawSectionTitle("Patient & Customer Details");
   drawKeyValueTable([
     ["Patient Name", patient.name || "-"],
     ["Patient ID", patient.patient_id || patient.id || "-"],
@@ -346,11 +348,11 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
     ["Date of Birth", patient.date_of_birth || "-"],
     ["Color", patient.color || "-"],
     ["Weight (kg)", patient.weight_kg || "-"],
-    ["Client Name", client?.full_name || client?.name || client?.username || "-"],
-    ["Client Phone", client?.phone || client?.user?.phone || "-"],
-    ["Client Address", client?.address || client?.user?.address || "-"],
-    ["Client Location", client?.location || "-"],
-    ["Client Email", client?.email || "-"],
+    ["Customer Name", customer?.full_name || customer?.name || customer?.username || "-"],
+    ["Customer Phone", customer?.phone || customer?.user?.phone || "-"],
+    ["Customer Address", customer?.address || customer?.user?.address || "-"],
+    ["Customer Location", customer?.location || "-"],
+    ["Customer Email", customer?.email || "-"],
     ["Generated At", new Date().toLocaleString()],
   ]);
 
@@ -400,7 +402,7 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
       { label: "Date", key: "date", w: 140 },
       { label: "Amount", key: "amount", w: 120 },
       { label: "Status", key: "status", w: 120 },
-      { label: "Client", key: "client", w: 140 },
+      { label: "Customer", key: "customer", w: 140 },
     ], { headerColor: colors.green }],
   ];
 
@@ -421,8 +423,8 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
     const tableRows = rows.map((row) => {
       if (key === "allergies") {
         return {
-          severity: row.severity_level || "-",
-          description: row.description || row.notes || "-",
+          severity: row.allergy_severity || row.severity_level || "-",
+          description: row.allergy_description || row.allergy || row.description || row.notes || "-",
         };
       }
       if (key === "visits") {
@@ -481,7 +483,7 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
           date: row.date || row.issued_date || row.created_at || "-",
           amount: row.amount ?? "-",
           status: row.status || "-",
-          client: row.client_name || row.client || "-",
+          customer: row.customer_name || row.customer || "-",
         };
       }
       return {};

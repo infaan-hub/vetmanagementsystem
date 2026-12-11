@@ -65,13 +65,13 @@ const docLogin = await call("POST", "/api/doctor/login/", { body: { username: "s
 const custLogin = await call("POST", "/api/login/", { body: { username: "smoketest_wfcust", password: "TestPass123!" } });
 check("doctor+customer login", docLogin.status === 200 && custLogin.status === 200, `${docLogin.status}/${custLogin.status}`);
 const doc = docLogin.data.access, cust = custLogin.data.access;
-const clientsRes = await call("GET", "/api/clients/", { token: cust });
-const clientId = clientsRes.data[0].id;
-const patRes = await call("POST", "/api/patients/", { token: cust, body: { name: "WorkflowPet", species: "Dog", gender: "Male", client: clientId, patient_id: "P-WORKFLOW1" } });
+const clientsRes = await call("GET", "/api/customers/", { token: cust });
+const customerId = clientsRes.data[0].id;
+const patRes = await call("POST", "/api/patients/", { token: cust, body: { name: "WorkflowPet", species: "Dog", gender: "Male", customer: customerId, patient_id: "P-WORKFLOW1" } });
 const patientId = patRes.data.id;
-const apptRes = await call("POST", "/api/appointments/", { token: cust, body: { client: clientId, patient: patientId, date: "2026-12-20T10:00:00", reason: "Checkup" } });
+const apptRes = await call("POST", "/api/appointments/", { token: cust, body: { customer: customerId, patient: patientId, date: "2026-12-20T10:00:00", reason: "Checkup" } });
 const apptId = apptRes.data.id;
-const appt2Res = await call("POST", "/api/appointments/", { token: cust, body: { client: clientId, patient: patientId, date: "2026-12-21T10:00:00", reason: "Booster" } });
+const appt2Res = await call("POST", "/api/appointments/", { token: cust, body: { customer: customerId, patient: patientId, date: "2026-12-21T10:00:00", reason: "Booster" } });
 const appt2Id = appt2Res.data.id;
 check("patient+appointment setup", patRes.status === 201 && apptRes.status === 201, `${patRes.status}/${apptRes.status}`);
 

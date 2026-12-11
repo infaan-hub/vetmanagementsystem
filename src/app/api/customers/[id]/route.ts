@@ -1,6 +1,6 @@
 import { resourceHandlers } from "@/lib/resources";
 
-const h = resourceHandlers("communications");
+const h = resourceHandlers("customers");
 export const GET = h.GET_ONE;
 export const PATCH = h.update;
 export const PUT = h.update;

@@ -37,7 +37,7 @@ export default function CustomerOverview() {
       setError("");
       try {
         const endpoints = {
-          allergies: "/allergies/",
+          allergies: "/vitals/",
           visits: "/visits/",
           vitals: "/vitals/",
           medical_notes: "/medical-notes/",
@@ -95,8 +95,8 @@ export default function CustomerOverview() {
     setPdfLoading(true);
     setError("");
     try {
-      const { patient, client, sections } = await loadPatientReportData(API, selectedPatientId);
-      await generatePatientReportPdf({ patient, client, sections });
+      const { patient, customer, sections } = await loadPatientReportData(API, selectedPatientId);
+      await generatePatientReportPdf({ patient, customer, sections });
     } catch (err) {
       console.error(err);
       setError("Failed to download PDF report");
@@ -136,7 +136,7 @@ body{
       <main className="main">
         <div className="topbar">
           
-          <p className="page-desc">A clear snapshot of patient care for every client.</p>
+          <p className="page-desc">A clear snapshot of patient care for every customer.</p>
           <div className="profile">
             <button className="profile-btn" id="profileBtn" onClick={() => setMenuOpen((v) => !v)}>
               {username}
@@ -211,12 +211,12 @@ body{
                   </tr>
                 </thead>
                 <tbody>
-                  {data.allergies.length ? (
-                    data.allergies.map((allergy, idx) => (
+                  {data.allergies.filter((a) => a.allergy_description || a.allergy).length ? (
+                    data.allergies.filter((a) => a.allergy_description || a.allergy).map((allergy, idx) => (
                       <tr key={allergy.id ?? `allergy-${idx}`}>
                         <td>{allergy.patient_name || allergy.patient?.name || allergy.patient || "-"}</td>
-                        <td>{allergy.severity_level || "-"}</td>
-                        <td>{allergy.description || "-"}</td>
+                        <td>{allergy.allergy_severity || allergy.severity_level || "-"}</td>
+                        <td>{allergy.allergy_description || allergy.allergy || allergy.description || "-"}</td>
                       </tr>
                     ))
                   ) : (

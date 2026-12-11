@@ -14,7 +14,7 @@ type UserRow = {
   phone: string;
   role: string;
   is_active: boolean;
-  client_id: number | null;
+  customer_id: number | null;
 };
 
 const EMPTY_FORM = { full_name: "", username: "", email: "", phone: "", password: "", role: "customer" };

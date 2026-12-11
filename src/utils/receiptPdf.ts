@@ -12,7 +12,7 @@ async function ensureJsPdf() {
   return (window as any).jspdf.jsPDF;
 }
 
-export async function generateReceiptPdf(receipt: any, client: any) {
+export async function generateReceiptPdf(receipt: any, customer: any) {
   if (!receipt) throw new Error("Receipt not found");
   const jsPDFClass = await ensureJsPdf();
   const doc = new jsPDFClass({ unit: "pt", format: "a4" });
@@ -35,8 +35,8 @@ export async function generateReceiptPdf(receipt: any, client: any) {
   doc.setTextColor(51, 51, 51);
   const lines: Array<[string, string]> = [
     ["Date", String(receipt.date || receipt.issued_date || "-")],
-    ["Billed To", String(client?.full_name || receipt.client_name || "-")],
-    ["Phone", String(client?.phone || "-")],
+    ["Billed To", String(customer?.full_name || receipt.customer_name || "-")],
+    ["Phone", String(customer?.phone || "-")],
     ["Status", String(receipt.status || "Pending")],
   ];
   for (const [label, value] of lines) {

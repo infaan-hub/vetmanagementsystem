@@ -10,7 +10,7 @@ import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
 
 export default function Appointments() {
-  const [clients, setClients] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
@@ -18,7 +18,7 @@ export default function Appointments() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [form, setForm] = useState({
-    client: "",
+    customer: "",
     patient: "",
     date: "",
     reason: "",
@@ -31,7 +31,7 @@ export default function Appointments() {
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
 
   useEffect(() => {
-    loadClients();
+    loadCustomers();
     loadPatients();
     loadAppointments();
   }, []);
@@ -42,10 +42,10 @@ export default function Appointments() {
     return [];
   }
 
-  async function loadClients() {
+  async function loadCustomers() {
     try {
-      const res = await API.get("/clients/");
-      setClients(toList(res.data));
+      const res = await API.get("/customers/");
+      setCustomers(toList(res.data));
     } catch (err) {
       console.error(err);
     }
@@ -76,9 +76,9 @@ export default function Appointments() {
   }
 
   const filteredPatients = useMemo(() => {
-    if (!form.client) return [];
-    return patients.filter((p) => String(p.client?.id ?? p.client) === String(form.client));
-  }, [patients, form.client]);
+    if (!form.customer) return [];
+    return patients.filter((p) => String(p.customer?.id ?? p.customer) === String(form.customer));
+  }, [patients, form.customer]);
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -87,14 +87,14 @@ export default function Appointments() {
 
   function clearForm() {
     setEditingId(null);
-    setForm({ client: "", patient: "", date: "", reason: "", status: "Scheduled" });
+    setForm({ customer: "", patient: "", date: "", reason: "", status: "Scheduled" });
   }
 
   function startEdit(a) {
     setShowRegisterForm(true);
     setEditingId(a.id);
     setForm({
-      client: String(a.client?.id ?? a.client ?? ""),
+      customer: String(a.customer?.id ?? a.customer ?? ""),
       patient: String(a.patient?.id ?? a.patient ?? ""),
       date: a.date ? String(a.date).slice(0, 16) : "",
       reason: a.reason || "",
@@ -130,12 +130,12 @@ export default function Appointments() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.client || !form.patient || !form.date) {
-      setStatus("Client, patient and date are required");
+    if (!form.customer || !form.patient || !form.date) {
+      setStatus("Customer, patient and date are required");
       return;
     }
     const payload = {
-      client: form.client,
+      customer: form.customer,
       patient: form.patient,
       date: form.date,
       reason: form.reason || "",
@@ -243,10 +243,9 @@ export default function Appointments() {
             <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
             <Link href="/patients"><NavIcon name="patients" />Patients</Link>
             <Link href="/appointments" className="active" aria-current="page"><NavIcon name="appointments" />Appointments</Link>
-            <Link href="/doctor/customer"><NavIcon name="clients" />Clients</Link>
+            <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
             <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
             <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-            <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
             <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
             <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
             <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>
@@ -273,10 +272,10 @@ export default function Appointments() {
           <form onSubmit={handleSubmit}>
             <div className="grid">
               <div className="full">
-                <label>Client</label>
-                <select name="client" value={form.client} onChange={handleChange} required>
-                  <option value="">Select client</option>
-                  {clients.map((c) => (
+                <label>Customer</label>
+                <select name="customer" value={form.customer} onChange={handleChange} required>
+                  <option value="">Select customer</option>
+                  {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.full_name || c.username || c.id}</option>
                   ))}
                 </select>
@@ -406,9 +405,9 @@ export default function Appointments() {
                     Start Visit
                   </a>
                 ) : null}
-                {a.client_phone ? (
+                {a.customer_phone ? (
                   <a
-                    href={`https://wa.me/${String(a.client_phone).replace(/\D/g, "").replace(/^0/, "255")}?text=${encodeURIComponent(`Reminder: appointment for ${a.patient_name || "your pet"} on ${a.date || ""}`)}`}
+                    href={`https://wa.me/${String(a.customer_phone).replace(/\D/g, "").replace(/^0/, "255")}?text=${encodeURIComponent(`Reminder: appointment for ${a.patient_name || "your pet"} on ${a.date || ""}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="action-btn"

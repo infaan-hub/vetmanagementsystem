@@ -14,7 +14,7 @@ export default function Receipts() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [receipts, setReceipts] = useState<any[]>([]);
-  const [clients, setClients] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -23,12 +23,12 @@ export default function Receipts() {
     amount: "",
     date: "",
     status: "Pending",
-    client: "",
+    customer: "",
   });
 
   useEffect(() => {
     loadReceipts();
-    loadClients();
+    loadCustomers();
   }, []);
 
   function toList(data) {
@@ -52,10 +52,10 @@ export default function Receipts() {
     }
   }
 
-  async function loadClients() {
+  async function loadCustomers() {
     try {
-      const res = await API.get("/clients/");
-      setClients(toList(res.data));
+      const res = await API.get("/customers/");
+      setCustomers(toList(res.data));
     } catch (err) {
       console.error(err);
     }
@@ -68,7 +68,7 @@ export default function Receipts() {
 
   function clearForm() {
     setEditingId(null);
-    setForm({ amount: "", date: "", status: "Pending", client: "" });
+    setForm({ amount: "", date: "", status: "Pending", customer: "" });
   }
 
   function startEdit(r) {
@@ -78,7 +78,7 @@ export default function Receipts() {
       amount: r.amount || "",
       date: r.date || "",
       status: r.status || "Pending",
-      client: String(r.client?.id ?? r.client ?? ""),
+      customer: String(r.customer?.id ?? r.customer ?? ""),
     });
     setStatus("Editing receipt");
   }
@@ -98,8 +98,8 @@ export default function Receipts() {
 
   async function handleInvoice(r) {
     try {
-      const client = clients.find((c) => String(c.id) === String(r.client?.id ?? r.client));
-      await generateReceiptPdf(r, client || { full_name: r.client_name });
+      const customer = customers.find((c) => String(c.id) === String(r.customer?.id ?? r.customer));
+      await generateReceiptPdf(r, customer || { full_name: r.customer_name });
       setStatus("Invoice downloaded");
     } catch (err) {
       console.error(err);
@@ -109,15 +109,15 @@ export default function Receipts() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.amount || !form.date || !form.client) {
-      setStatus("Amount, date and client are required");
+    if (!form.amount || !form.date || !form.customer) {
+      setStatus("Amount, date and customer are required");
       return;
     }
     const payload = {
       amount: form.amount,
       date: form.date,
       status: form.status,
-      client: form.client,
+      customer: form.customer,
     };
     try {
       if (editingId) {
@@ -219,10 +219,9 @@ export default function Receipts() {
           <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/doctor/customer"><NavIcon name="clients" />Customers</Link>
+          <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-          <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
           <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
           <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
           <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>
@@ -257,10 +256,10 @@ export default function Receipts() {
                 </select>
               </div>
               <div className="full">
-                <label>Client</label>
-                <select name="client" value={form.client} onChange={handleChange} required>
-                  <option value="">Select client</option>
-                  {clients.map((c) => (
+                <label>Customer</label>
+                <select name="customer" value={form.customer} onChange={handleChange} required>
+                  <option value="">Select customer</option>
+                  {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.full_name || c.username || c.id}</option>
                   ))}
                 </select>

@@ -7,7 +7,7 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 
 export default function DoctorOverview() {
-  const [clients, setClients] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [selectedClientId, setSelectedClientId] = useState("");
@@ -23,9 +23,9 @@ export default function DoctorOverview() {
 
   function getClientIdFrom(item) {
     if (!item) return null;
-    if (item.client && typeof item.client === "object") return item.client.id ?? item.client.pk ?? null;
-    if (item.client_id) return item.client_id;
-    if (item.client) return item.client;
+    if (item.customer && typeof item.customer === "object") return item.customer.id ?? item.customer.pk ?? null;
+    if (item.customer_id) return item.customer_id;
+    if (item.customer) return item.customer;
     if (item.customer && typeof item.customer === "object") return item.customer.id ?? item.customer.pk ?? null;
     if (item.customer_id) return item.customer_id;
     return null;
@@ -33,7 +33,7 @@ export default function DoctorOverview() {
 
   function getClientLabel(item) {
     if (!item) return "-";
-    return item.client_name || item.customer_name || item.full_name || `Customer ${getClientIdFrom(item) ?? "-"}`;
+    return item.customer_name || item.customer_name || item.full_name || `Customer ${getClientIdFrom(item) ?? "-"}`;
   }
 
   function getPatientLabel(item) {
@@ -55,14 +55,14 @@ export default function DoctorOverview() {
       setError("");
       try {
         const [clientsRes, apptsRes, receiptsRes] = await Promise.allSettled([
-          API.get("/clients/"),
+          API.get("/customers/"),
           API.get("/appointments/"),
           API.get("/receipts/"),
         ]);
 
         if (!mounted) return;
 
-        setClients(clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : []);
+        setCustomers(clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : []);
         setAppointments(apptsRes.status === "fulfilled" ? toList(apptsRes.value.data) : []);
         setReceipts(receiptsRes.status === "fulfilled" ? toList(receiptsRes.value.data) : []);
 
@@ -120,7 +120,7 @@ body{
   flex-wrap:wrap;
   margin-bottom:6px;
 }
-.client-select{
+.customer-select{
   padding:10px 12px;
   border-radius:12px;
   border:1px solid rgba(0,0,0,.15);
@@ -136,10 +136,9 @@ body{
           <Link href="/doctor/overview" className="active" aria-current="page"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/doctor/customer"><NavIcon name="clients" />Customers</Link>
+          <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-          <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
           <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
           <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
           <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>
@@ -157,11 +156,11 @@ body{
         <section className="content">
           <div className="filters">
             <label style={{ fontWeight: 700 }}>Customer:</label>
-            <select className="client-select" value={selectedClientId} onChange={(e) => setSelectedClientId(e.target.value)}>
+            <select className="customer-select" value={selectedClientId} onChange={(e) => setSelectedClientId(e.target.value)}>
               <option value="">Select customer</option>
-              {clients.map((c) => (
+              {customers.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.full_name || c.username || c.client_id || `Customer ${c.id}`}
+                  {c.full_name || c.username || c.customer_id || `Customer ${c.id}`}
                 </option>
               ))}
             </select>

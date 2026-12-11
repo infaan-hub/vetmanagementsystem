@@ -35,7 +35,7 @@ const PATHS: Record<string, React.ReactNode> = {
       <circle cx="16" cy="14.5" r="1" fill="currentColor" stroke="none" />
     </>
   ),
-  clients: (
+  customers: (
     <>
       <circle cx="9" cy="8" r="3.2" />
       <path d="M3.2 19.5c.7-3 2.9-4.6 5.8-4.6s5.1 1.6 5.8 4.6" />

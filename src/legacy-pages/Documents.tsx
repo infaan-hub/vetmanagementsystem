@@ -16,7 +16,7 @@ export default function Documents() {
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const fileRef = useRef<any>(null);
   const [patients, setPatients] = useState<any[]>([]);
-  const [clients, setClients] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [reportPatientId, setReportPatientId] = useState("");
@@ -34,7 +34,7 @@ export default function Documents() {
 
   useEffect(() => {
     loadPatients();
-    loadClients();
+    loadCustomers();
     loadDocuments();
   }, []);
 
@@ -53,10 +53,10 @@ export default function Documents() {
     }
   }
 
-  async function loadClients() {
+  async function loadCustomers() {
     try {
-      const res = await API.get("/clients/");
-      setClients(toList(res.data));
+      const res = await API.get("/customers/");
+      setCustomers(toList(res.data));
     } catch (err) {
       console.error(err);
     }
@@ -164,8 +164,8 @@ export default function Documents() {
     setGeneratingPdf(true);
     setStatus("");
     try {
-      const { patient, client, sections } = await loadPatientReportData(API, reportPatientId);
-      await generatePatientReportPdf({ patient, client, sections });
+      const { patient, customer, sections } = await loadPatientReportData(API, reportPatientId);
+      await generatePatientReportPdf({ patient, customer, sections });
       setStatus("PDF report downloaded");
     } catch (err) {
       console.error(err);
@@ -190,10 +190,9 @@ export default function Documents() {
           <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/doctor/customer"><NavIcon name="clients" />Customers</Link>
+          <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-          <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
           <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
           <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
           <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>
@@ -321,9 +320,9 @@ export default function Documents() {
             {(() => {
               const pid = String(d.patient?.id ?? d.patient ?? "");
               const p = patients.find((x) => String(x.id ?? x.patient_id) === pid);
-              const cid = p?.client?.id ?? p?.client_id ?? p?.client;
-              const c = clients.find((x) => String(x.id ?? x.client_id) === String(cid));
-              return c ? `| Client: ${c.full_name || c.username || c.id}` : "";
+              const cid = p?.customer?.id ?? p?.customer_id ?? p?.customer;
+              const c = customers.find((x) => String(x.id ?? x.customer_id) === String(cid));
+              return c ? `| Customer: ${c.full_name || c.username || c.id}` : "";
             })()}
           </div>
           {d.expiry_date ? (

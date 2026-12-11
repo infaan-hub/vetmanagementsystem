@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
-import type { Client, User } from "@prisma/client";
+import type { Customer, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { notifyClientUser } from "@/lib/notify";
+import { notifyCustomerUser } from "@/lib/notify";
 import { getUserFromRequest } from "@/lib/auth";
 import {
   detailError,
@@ -23,47 +23,47 @@ import {
 
 // ---------------------------------------------------------------------------
 // Permission architecture (ported from the Django viewsets):
-//  - doctorFull : doctor CRUD, client read-only (own records)
-//      visits, allergies, vitals, communications, medical-notes,
+//  - doctorFull : doctor CRUD, customer read-only (own records)
+//      visits, vitals, medical-notes,
 //      medications, documents, treatments
-//  - clientFull : client CRUD, doctor read-only
+//  - customerFull : customer CRUD, doctor read-only
 //      appointments
 //  - shared     : any authenticated user may write; customers are scoped
 //      to their own records, staff (doctor/admin) may act for any customer
 //      patients
 //  - receipts   : doctor CRUD (matches the doctor-only Receipts UI),
-//      client read-only (own receipts) — the Django class had this inverted
+//      customer read-only (own receipts) — the Django class had this inverted
 //      relative to the UI, which made doctor receipt entry impossible.
-//  - clients    : any authenticated user, scoped to their own client row(s)
+//  - customers    : any authenticated user, scoped to their own customer row(s)
 // Roles: doctor = User.isStaff, customer = everyone else (as in Django).
 // ---------------------------------------------------------------------------
-type Mode = "doctorFull" | "clientFull" | "shared" | "receipts" | "clients";
+type Mode = "doctorFull" | "customerFull" | "shared" | "receipts" | "customers";
 
 const DOCUMENT_TYPES = ["Rabies Certificate", "Spay/Neuter Certificate", "Vaccination", "Referral", "Other"];
 const APPOINTMENT_STATUSES = ["Scheduled", "Completed", "Cancelled", "No-show"];
 
-async function clientForUser(user: User): Promise<Client | null> {
-  return prisma.client.findFirst({ where: { userId: user.id } });
+async function customerForUser(user: User): Promise<Customer | null> {
+  return prisma.customer.findFirst({ where: { userId: user.id } });
 }
 
-function requireClient(client: Client | null): Client {
-  if (!client) fail(400, "Client profile not found for current user");
-  return client as Client;
+function requireCustomer(customer: Customer | null): Customer {
+  if (!customer) fail(400, "Customer profile not found for current user");
+  return customer as Customer;
 }
 
-async function requirePatient(id: unknown): Promise<{ id: number; clientId: number }> {
+async function requirePatient(id: unknown): Promise<{ id: number; customerId: number }> {
   const patientId = toIntOrNull(id);
   if (!patientId) fail(400, "Patient is required");
   const patient = await prisma.patient.findUnique({ where: { id: patientId } });
   if (!patient) fail(404, "Patient not found");
-  return patient as { id: number; clientId: number };
+  return patient as { id: number; customerId: number };
 }
 
-async function requireClientRow(id: unknown): Promise<Client> {
-  const clientId = toIntOrNull(id);
-  if (!clientId) fail(400, "Client is required");
-  const row = await prisma.client.findUnique({ where: { id: clientId } });
-  if (!row) fail(404, "Client not found");
+async function requireCustomerRow(id: unknown): Promise<Customer> {
+  const customerId = toIntOrNull(id);
+  if (!customerId) fail(400, "Customer is required");
+  const row = await prisma.customer.findUnique({ where: { id: customerId } });
+  if (!row) fail(404, "Customer not found");
   return row;
 }
 
@@ -76,7 +76,7 @@ async function requireVisit(id: unknown): Promise<{ id: number; patientId: numbe
 }
 
 function visitPatientOwner(row: any): number | null {
-  return row?.visit?.patient?.clientId ?? row?.patient?.clientId ?? null;
+  return row?.visit?.patient?.customerId ?? row?.patient?.customerId ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ function visitPatientOwner(row: any): number | null {
 // the frontend-facing aliases those serializers added).
 // ---------------------------------------------------------------------------
 export const serializers: Record<string, (row: any) => any> = {
-  clients: (r) => ({
+  customers: (r) => ({
     id: r.id,
     full_name: r.fullName,
     phone: r.phone,
@@ -104,7 +104,7 @@ export const serializers: Record<string, (row: any) => any> = {
     weight_kg: money(r.weightKg),
     photo: r.photoData ?? null,
     photo_data: r.photoData ?? null,
-    client: r.clientId,
+    customer: r.customerId,
     patient_id: r.patientId,
   }),
 
@@ -112,8 +112,8 @@ export const serializers: Record<string, (row: any) => any> = {
     id: r.id,
     patient: r.patientId,
     patient_name: r.patient?.name ?? "",
-    client: r.clientId,
-    client_phone: r.client?.phone ?? null,
+    customer: r.customerId,
+    customer_phone: r.customer?.phone ?? null,
     date: iso(r.date),
     appointment_date: iso(r.date),
     reason: r.reason ?? null,
@@ -123,21 +123,12 @@ export const serializers: Record<string, (row: any) => any> = {
 
   receipts: (r) => ({
     id: r.id,
-    client: r.clientId,
-    client_name: r.client?.fullName ?? "",
+    customer: r.customerId,
+    customer_name: r.customer?.fullName ?? "",
     amount: money(r.amount),
     status: r.status,
     date: isoDate(r.date),
     issued_date: isoDate(r.date),
-    created_at: iso(r.createdAt),
-  }),
-
-  allergies: (r) => ({
-    id: r.id,
-    patient: r.patientId,
-    patient_name: r.patient?.name ?? "",
-    description: r.description,
-    severity_level: r.severityLevel ?? null,
     created_at: iso(r.createdAt),
   }),
 
@@ -186,18 +177,11 @@ export const serializers: Record<string, (row: any) => any> = {
       weight_kg: weightKg,
       recorded_at: iso(r.recordedAt),
       notes: r.notes ?? "",
+      allergy_description: r.allergyDescription ?? null,
+      allergy_severity: r.allergySeverity ?? null,
+      allergy: r.allergyDescription ?? null,
     };
   },
-
-  communications: (r) => ({
-    id: r.id,
-    client: r.clientId,
-    message: r.message,
-    note: r.message,
-    date: iso(r.date),
-    created_at: iso(r.date),
-    saved_by: r.savedById ?? null,
-  }),
 
   "medical-notes": (r) => ({
     id: r.id,
@@ -265,12 +249,12 @@ interface ResourceConfig {
   delegate: any;
   include?: any;
   orderBy?: any;
-  scopeWhere: (user: User, client: Client | null) => any;
-  owns: (row: any, user: User, client: Client | null) => boolean;
-  createData: (user: User, client: Client | null, body: ParsedBody) => Promise<any>;
-  updateData: (existing: any, user: User, client: Client | null, body: ParsedBody) => Promise<any>;
+  scopeWhere: (user: User, customer: Customer | null) => any;
+  owns: (row: any, user: User, customer: Customer | null) => boolean;
+  createData: (user: User, customer: Customer | null, body: ParsedBody) => Promise<any>;
+  updateData: (existing: any, user: User, customer: Customer | null, body: ParsedBody) => Promise<any>;
   afterWrite?: (row: any, user: User, body: ParsedBody, existing: any) => Promise<void>;
-  filterWhere?: (user: User, client: Client | null, searchParams: URLSearchParams) => any;
+  filterWhere?: (user: User, customer: Customer | null, searchParams: URLSearchParams) => any;
 }
 
 function visitInclude() {
@@ -281,14 +265,12 @@ const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 
 // `?search=` builders per resource (case-insensitive substring match).
 const SEARCH_BUILDERS: Record<string, (q: string) => any> = {
-  clients: (q) => ({ fullName: contains(q) }),
+  customers: (q) => ({ fullName: contains(q) }),
   patients: (q) => ({ OR: [{ name: contains(q) }, { species: contains(q) }, { breed: contains(q) }, { patientId: contains(q) }] }),
   appointments: (q) => ({ OR: [{ patient: { name: contains(q) } }, { reason: contains(q) }] }),
-  receipts: (q) => ({ OR: [{ status: contains(q) }, { client: { fullName: contains(q) } }] }),
-  allergies: (q) => ({ OR: [{ description: contains(q) }, { patient: { name: contains(q) } }] }),
+  receipts: (q) => ({ OR: [{ status: contains(q) }, { customer: { fullName: contains(q) } }] }),
   visits: (q) => ({ OR: [{ patient: { name: contains(q) } }, { visitType: contains(q) }, { visitRef: contains(q) }, { room: contains(q) }, { location: contains(q) }] }),
   vitals: (q) => ({ notes: contains(q) }),
-  communications: (q) => ({ message: contains(q) }),
   "medical-notes": (q) => ({ note: contains(q) }),
   medications: (q) => ({ OR: [{ name: contains(q) }, { notes: contains(q) }] }),
   documents: (q) => ({ OR: [{ documentType: contains(q) }, { fileName: contains(q) }, { description: contains(q) }] }),
@@ -304,9 +286,9 @@ function patientInclude() {
 }
 
 const resources: Record<string, ResourceConfig> = {
-  clients: {
-    mode: "clients",
-    delegate: prisma.client,
+  customers: {
+    mode: "customers",
+    delegate: prisma.customer,
     include: { user: true },
     scopeWhere: (user) => (user.isStaff ? {} : { userId: user.id }),
     owns: (row, user) => user.isStaff || row.userId === user.id,
@@ -331,76 +313,76 @@ const resources: Record<string, ResourceConfig> = {
   patients: {
     mode: "shared",
     delegate: prisma.patient,
-    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
-    owns: (_row, _u, client) => !!client && _row.clientId === client.id,
-    createData: async (user, client, body) => {
+    scopeWhere: (_u, customer) => (customer ? { customerId: customer.id } : { id: -1 }),
+    owns: (_row, _u, customer) => !!customer && _row.customerId === customer.id,
+    createData: async (user, customer, body) => {
       const f = body.fields;
-      let clientId: number;
+      let customerId: number;
       if (user.isStaff) {
-        clientId = (await requireClientRow(f.client)).id;
+        customerId = (await requireCustomerRow(f.customer)).id;
       } else {
-        // Customers without a client profile yet (e.g. legacy accounts):
+        // Customers without a customer profile yet (e.g. legacy accounts):
         // provision one on first patient creation instead of failing.
         const own =
-          client ??
-          (await prisma.client.create({
+          customer ??
+          (await prisma.customer.create({
             data: { userId: user.id, fullName: user.fullName || user.username, phone: user.phone || "" },
           }));
-        clientId = own.id;
+        customerId = own.id;
       }
-      const data = await patientFields(body, clientId, true);
+      const data = await patientFields(body, customerId, true);
       return data;
     },
-    updateData: async (row, user, client, body) => {
+    updateData: async (row, user, customer, body) => {
       const f = body.fields;
-      const clientId = user.isStaff
-        ? body.has("client")
-          ? (await requireClientRow(f.client)).id
-          : row.clientId
-        : requireClient(client).id;
-      return patientFields(body, clientId, false);
+      const customerId = user.isStaff
+        ? body.has("customer")
+          ? (await requireCustomerRow(f.customer)).id
+          : row.customerId
+        : requireCustomer(customer).id;
+      return patientFields(body, customerId, false);
     },
   },
 
   appointments: {
-    mode: "clientFull",
+    mode: "customerFull",
     delegate: prisma.appointment,
-    include: { patient: true, client: true },
-    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
-    owns: (row, _u, client) => !!client && row.clientId === client.id,
+    include: { patient: true, customer: true },
+    scopeWhere: (_u, customer) => (customer ? { customerId: customer.id } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && row.customerId === customer.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
     },
     afterWrite: async (row) => {
-      await notifyClientUser(
-        row.clientId,
+      await notifyCustomerUser(
+        row.customerId,
         "appointment_booked",
         "Appointment booked",
         `Appointment for ${row.patient?.name || "your pet"} on ${row.date ? new Date(row.date).toLocaleString() : ""}`,
         "/appointments"
       );
     },
-    createData: async (user, client, body) => {
+    createData: async (user, customer, body) => {
       const f = body.fields;
       const patient = await requirePatient(f.patient);
-      const own = user.isStaff ? null : requireClient(client);
-      if (!user.isStaff && own && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
+      const own = user.isStaff ? null : requireCustomer(customer);
+      if (!user.isStaff && own && patient.customerId !== own.id) fail(400, "Patient does not belong to the current customer");
       const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
       if (!date) fail(400, "Appointment date is required");
       const statusValue = str(f.status);
       if (statusValue && !APPOINTMENT_STATUSES.includes(statusValue)) fail(400, "Invalid appointment status");
-      return { patientId: patient.id, clientId: user.isStaff ? patient.clientId : own!.id, date, reason: str(f.reason) ?? null, status: statusValue && APPOINTMENT_STATUSES.includes(statusValue) ? statusValue : "Scheduled" };
+      return { patientId: patient.id, customerId: user.isStaff ? patient.customerId : own!.id, date, reason: str(f.reason) ?? null, status: statusValue && APPOINTMENT_STATUSES.includes(statusValue) ? statusValue : "Scheduled" };
     },
-    updateData: async (row, user, client, body) => {
+    updateData: async (row, user, customer, body) => {
       const f = body.fields;
-      const own = user.isStaff ? null : requireClient(client);
-      const data: any = { clientId: own ? own.id : row.clientId };
+      const own = user.isStaff ? null : requireCustomer(customer);
+      const data: any = { customerId: own ? own.id : row.customerId };
       if (body.has("patient")) {
         const patient = await requirePatient(f.patient);
-        if (!user.isStaff && own && patient.clientId !== own.id) fail(400, "Patient does not belong to the current client");
+        if (!user.isStaff && own && patient.customerId !== own.id) fail(400, "Patient does not belong to the current customer");
         data.patientId = patient.id;
-        if (user.isStaff) data.clientId = patient.clientId;
+        if (user.isStaff) data.customerId = patient.customerId;
       }
       const date = toDateOrNull(f.date) || toDateOrNull(f.appointment_date);
       if (date) data.date = date;
@@ -417,26 +399,26 @@ const resources: Record<string, ResourceConfig> = {
   receipts: {
     mode: "receipts",
     delegate: prisma.receipt,
-    include: { client: true },
-    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
-    owns: (row, _u, client) => !!client && row.clientId === client.id,
+    include: { customer: true },
+    scopeWhere: (_u, customer) => (customer ? { customerId: customer.id } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && row.customerId === customer.id,
     filterWhere: (_u, _c, sp) => {
-      const c = toIntOrNull(sp.get("client"));
-      return c ? { clientId: c } : {};
+      const c = toIntOrNull(sp.get("customer"));
+      return c ? { customerId: c } : {};
     },
     createData: async (_u, _c, body) => {
       const f = body.fields;
-      const clientRow = await requireClientRow(f.client);
+      const clientRow = await requireCustomerRow(f.customer);
       const amount = toDecimalOrNull(f.amount);
       if (amount === null) fail(400, "Amount is required");
       const date = toDateOrNull(f.date) || toDateOrNull(f.issued_date);
       if (!date) fail(400, "Date is required");
-      return { clientId: clientRow.id, amount, date, status: str(f.status) || "Pending" };
+      return { customerId: clientRow.id, amount, date, status: str(f.status) || "Pending" };
     },
     updateData: async (row, _u, _c, body) => {
       const f = body.fields;
       const data: any = {};
-      if (body.has("client")) data.clientId = (await requireClientRow(f.client)).id;
+      if (body.has("customer")) data.customerId = (await requireCustomerRow(f.customer)).id;
       if (body.has("amount")) {
         const amount = toDecimalOrNull(f.amount);
         if (amount === null) fail(400, "Amount is required");
@@ -449,38 +431,12 @@ const resources: Record<string, ResourceConfig> = {
     },
   },
 
-  allergies: {
-    mode: "doctorFull",
-    delegate: prisma.allergyAlert,
-    include: patientInclude(),
-    scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
-    owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
-    filterWhere: (_u, _c, sp) => {
-      const p = toIntOrNull(sp.get("patient"));
-      return p ? { patientId: p } : {};
-    },
-    createData: async (_u, _c, body) => {
-      const f = body.fields;
-      const patient = await requirePatient(f.patient);
-      if (!str(f.description)) fail(400, "Description is required");
-      return { patientId: patient.id, description: str(f.description), severityLevel: strOrNull(f.severity_level) };
-    },
-    updateData: async (_row, _u, _c, body) => {
-      const f = body.fields;
-      const data: any = {};
-      if (body.has("patient")) data.patientId = (await requirePatient(f.patient)).id;
-      if (body.has("description")) data.description = str(f.description);
-      if (body.has("severity_level")) data.severityLevel = strOrNull(f.severity_level);
-      return data;
-    },
-  },
-
   visits: {
     mode: "doctorFull",
     delegate: prisma.visit,
     include: visitInclude(),
-    scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
-    owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    scopeWhere: (_u, customer) => (customer ? { patient: { customerId: customer.id } } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && row.patient?.customerId === customer.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
@@ -494,8 +450,8 @@ const resources: Record<string, ResourceConfig> = {
           .update({ where: { id: row.appointmentId }, data: { status: "Completed" } })
           .catch(() => {});
       }
-      await notifyClientUser(
-        row.patient?.clientId ?? 0,
+      await notifyCustomerUser(
+        row.patient?.customerId ?? 0,
         "visit_update",
         outcome === "Admitted" ? "Visit admitted" : "Visit completed",
         `${row.patient?.name || "Your pet"}: ${outcome}${row.dischargeInstructions ? ` — ${row.dischargeInstructions}` : ""}`,
@@ -510,10 +466,10 @@ const resources: Record<string, ResourceConfig> = {
     mode: "doctorFull",
     delegate: prisma.vitalSign,
     include: { visit: { include: { patient: true } }, patient: true },
-    scopeWhere: (_u, client) =>
-      client ? { OR: [{ visit: { patient: { clientId: client.id } } }, { patient: { clientId: client.id } }] } : { id: -1 },
-    owns: (row, _u, client) =>
-      !!client && (row.visit?.patient?.clientId === client.id || row.patient?.clientId === client.id),
+    scopeWhere: (_u, customer) =>
+      customer ? { OR: [{ visit: { patient: { customerId: customer.id } } }, { patient: { customerId: customer.id } }] } : { id: -1 },
+    owns: (row, _u, customer) =>
+      !!customer && (row.visit?.patient?.customerId === customer.id || row.patient?.customerId === customer.id),
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { OR: [{ patientId: p }, { visit: { patientId: p } }] } : {};
@@ -522,35 +478,12 @@ const resources: Record<string, ResourceConfig> = {
     updateData: async (_row, _u, _c, body) => vitalFields(body, true),
   },
 
-  communications: {
-    mode: "doctorFull",
-    delegate: prisma.clientCommunicationNote,
-    scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
-    owns: (row, _u, client) => !!client && row.clientId === client.id,
-    createData: async (user, _c, body) => {
-      const f = body.fields;
-      const clientRow = await requireClientRow(f.client);
-      const message = str(f.message) ?? str(f.note);
-      if (!message) fail(400, "Message is required");
-      const date = toDateOrNull(f.date);
-      return { clientId: clientRow.id, message, savedById: user.id, ...(date ? { date } : {}) };
-    },
-    updateData: async (_row, _u, _c, body) => {
-      const f = body.fields;
-      const data: any = {};
-      if (body.has("client")) data.clientId = (await requireClientRow(f.client)).id;
-      const message = str(f.message) ?? str(f.note);
-      if (message !== undefined) data.message = message;
-      return data;
-    },
-  },
-
   "medical-notes": {
     mode: "doctorFull",
     delegate: prisma.clientNote,
     include: visitChildInclude(),
-    scopeWhere: (_u, client) => (client ? { visit: { patient: { clientId: client.id } } } : { id: -1 }),
-    owns: (row, _u, client) => !!client && visitPatientOwner(row) === client.id,
+    scopeWhere: (_u, customer) => (customer ? { visit: { patient: { customerId: customer.id } } } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && visitPatientOwner(row) === customer.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { visit: { patientId: p } } : {};
@@ -576,8 +509,8 @@ const resources: Record<string, ResourceConfig> = {
     mode: "doctorFull",
     delegate: prisma.medication,
     include: visitChildInclude(),
-    scopeWhere: (_u, client) => (client ? { visit: { patient: { clientId: client.id } } } : { id: -1 }),
-    owns: (row, _u, client) => !!client && visitPatientOwner(row) === client.id,
+    scopeWhere: (_u, customer) => (customer ? { visit: { patient: { customerId: customer.id } } } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && visitPatientOwner(row) === customer.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { visit: { patientId: p } } : {};
@@ -613,8 +546,8 @@ const resources: Record<string, ResourceConfig> = {
     mode: "doctorFull",
     delegate: prisma.document,
     include: patientInclude(),
-    scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
-    owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    scopeWhere: (_u, customer) => (customer ? { patient: { customerId: customer.id } } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && row.patient?.customerId === customer.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
@@ -627,8 +560,8 @@ const resources: Record<string, ResourceConfig> = {
     mode: "doctorFull",
     delegate: prisma.treatmentPlan,
     include: visitChildInclude(),
-    scopeWhere: (_u, client) => (client ? { visit: { patient: { clientId: client.id } } } : { id: -1 }),
-    owns: (row, _u, client) => !!client && visitPatientOwner(row) === client.id,
+    scopeWhere: (_u, customer) => (customer ? { visit: { patient: { customerId: customer.id } } } : { id: -1 }),
+    owns: (row, _u, customer) => !!customer && visitPatientOwner(row) === customer.id,
     filterWhere: (_u, _c, sp) => {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { visit: { patientId: p } } : {};
@@ -638,9 +571,9 @@ const resources: Record<string, ResourceConfig> = {
   },
 };
 
-async function patientFields(body: ParsedBody, clientId: number, isCreate: boolean): Promise<any> {
+async function patientFields(body: ParsedBody, customerId: number, isCreate: boolean): Promise<any> {
   const f = body.fields;
-  const data: any = { clientId };
+  const data: any = { customerId };
   if (isCreate || body.has("name")) {
     if (!str(f.name)) fail(400, "Name is required");
     data.name = str(f.name);
@@ -825,6 +758,10 @@ async function vitalFields(body: ParsedBody, isUpdate = false): Promise<any> {
   if (body.has("weight_oz")) data.weightOz = toDecimalOrNull(f.weight_oz);
   if (body.has("weight_kg")) data.weightKg = toDecimalOrNull(f.weight_kg);
   if (body.has("notes")) data.notes = str(f.notes) ?? null;
+  const allergyDesc = f.allergy_description ?? f.allergy;
+  if (allergyDesc !== undefined) data.allergyDescription = strOrNull(allergyDesc);
+  const allergySev = f.allergy_severity ?? f.severity_level;
+  if (allergySev !== undefined) data.allergySeverity = strOrNull(allergySev);
   const recordedAt = toDateOrNull(f.recorded_at);
   if (recordedAt) data.recordedAt = recordedAt;
   return data;
@@ -915,11 +852,11 @@ function writeAllowed(mode: Mode, user: User): boolean {
     case "doctorFull":
     case "receipts":
       return user.isStaff;
-    case "clientFull":
+    case "customerFull":
       return !user.isStaff;
     case "shared":
       return true;
-    case "clients":
+    case "customers":
       return true;
   }
 }
@@ -928,14 +865,14 @@ async function fetchScoped(
   cfg: ResourceConfig,
   id: number,
   user: User,
-  client: Client | null
+  customer: Customer | null
 ): Promise<any | null> {
   if (!Number.isInteger(id)) return null;
   const row = await cfg.delegate.findUnique({ where: { id }, include: cfg.include });
   if (!row) return null;
-  if (user.isStaff && cfg.mode !== "clients") return row;
-  if (cfg.mode === "clients" && user.isStaff) return row;
-  return cfg.owns(row, user, client) ? row : null;
+  if (user.isStaff && cfg.mode !== "customers") return row;
+  if (cfg.mode === "customers" && user.isStaff) return row;
+  return cfg.owns(row, user, customer) ? row : null;
 }
 
 // Create (or reschedule) the follow-up appointment selected as a datetime
@@ -947,12 +884,12 @@ async function syncNextAppointment(row: any, when: Date) {
     await prisma.appointment.update({ where: { id: row.nextAppointmentId }, data: { date: when } });
   } else {
     const appt = await prisma.appointment.create({
-      data: { patientId: row.patientId, clientId: patient.clientId, date: when, reason: "Follow-up appointment" },
+      data: { patientId: row.patientId, customerId: patient.customerId, date: when, reason: "Follow-up appointment" },
     });
     await prisma.visit.update({ where: { id: row.id }, data: { nextAppointmentId: appt.id } });
   }
-  await notifyClientUser(
-    patient.clientId,
+  await notifyCustomerUser(
+    patient.customerId,
     "follow_up_scheduled",
     "Follow-up scheduled",
     `Follow-up appointment on ${when.toLocaleString()}`,
@@ -967,18 +904,18 @@ export function resourceHandlers(name: string) {
 
   async function withUser(req: NextRequest) {
     const user = await getUserFromRequest(req);
-    if (!user) return { user: null, client: null, error: detailError(401, "Authentication credentials were not provided.") };
-    const client = user.isStaff ? null : await clientForUser(user);
-    return { user, client, error: null };
+    if (!user) return { user: null, customer: null, error: detailError(401, "Authentication credentials were not provided.") };
+    const customer = user.isStaff ? null : await customerForUser(user);
+    return { user, customer, error: null };
   }
 
   async function GET(req: NextRequest) {
     try {
-      const { user, client, error } = await withUser(req);
+      const { user, customer, error } = await withUser(req);
       if (error) return error;
       const sp = req.nextUrl.searchParams;
-      const where: any = user!.isStaff && cfg.mode !== "clients" ? {} : cfg.scopeWhere(user!, client);
-      const merged = { ...where, ...(cfg.filterWhere ? cfg.filterWhere(user!, client, sp) : {}) };
+      const where: any = user!.isStaff && cfg.mode !== "customers" ? {} : cfg.scopeWhere(user!, customer);
+      const merged = { ...where, ...(cfg.filterWhere ? cfg.filterWhere(user!, customer, sp) : {}) };
       const andParts: any[] = [merged];
       const q = sp.get("search")?.trim();
       const searchBuilder = SEARCH_BUILDERS[name];
@@ -1036,13 +973,13 @@ export function resourceHandlers(name: string) {
 
   async function POST(req: NextRequest) {
     try {
-      const { user, client, error } = await withUser(req);
+      const { user, customer, error } = await withUser(req);
       if (error) return error;
       if (!writeAllowed(cfg.mode, user!)) {
         return detailError(403, "You do not have permission to perform this action.");
       }
       const body = await parseBody(req);
-      const data = await cfg.createData(user!, client, body);
+      const data = await cfg.createData(user!, customer, body);
       const { __nextAppointmentAt, ...prismaData } = data;
       let row = await cfg.delegate.create({ data: prismaData, include: cfg.include });
       if (name === "visits" && __nextAppointmentAt) {
@@ -1063,10 +1000,10 @@ export function resourceHandlers(name: string) {
 
   async function GET_ONE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
     try {
-      const { user, client, error } = await withUser(req);
+      const { user, customer, error } = await withUser(req);
       if (error) return error;
       const { id } = await ctx.params;
-      const row = await fetchScoped(cfg, Number(id), user!, client);
+      const row = await fetchScoped(cfg, Number(id), user!, customer);
       if (!row) return detailError(404, "Not found.");
       return json(serialize(row));
     } catch (e) {
@@ -1076,16 +1013,16 @@ export function resourceHandlers(name: string) {
 
   async function update(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
     try {
-      const { user, client, error } = await withUser(req);
+      const { user, customer, error } = await withUser(req);
       if (error) return error;
       if (!writeAllowed(cfg.mode, user!)) {
         return detailError(403, "You do not have permission to perform this action.");
       }
       const { id } = await ctx.params;
-      const existing = await fetchScoped(cfg, Number(id), user!, client);
+      const existing = await fetchScoped(cfg, Number(id), user!, customer);
       if (!existing) return detailError(404, "Not found.");
       const body = await parseBody(req);
-      const data = await cfg.updateData(existing, user!, client, body);
+      const data = await cfg.updateData(existing, user!, customer, body);
       const { __nextAppointmentAt, ...prismaData } = data;
       let row = await cfg.delegate.update({ where: { id: existing.id }, data: prismaData, include: cfg.include });
       if (name === "visits" && __nextAppointmentAt) {
@@ -1106,13 +1043,13 @@ export function resourceHandlers(name: string) {
 
   async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
     try {
-      const { user, client, error } = await withUser(req);
+      const { user, customer, error } = await withUser(req);
       if (error) return error;
       if (!writeAllowed(cfg.mode, user!)) {
         return detailError(403, "You do not have permission to perform this action.");
       }
       const { id } = await ctx.params;
-      const existing = await fetchScoped(cfg, Number(id), user!, client);
+      const existing = await fetchScoped(cfg, Number(id), user!, customer);
       if (!existing) return detailError(404, "Not found.");
       await cfg.delegate.delete({ where: { id: existing.id } });
       return new Response(null, { status: 204 });
@@ -1124,4 +1061,4 @@ export function resourceHandlers(name: string) {
   return { GET, POST, GET_ONE, update, DELETE };
 }
 
-export { clientForUser, fetchScoped, resources };
+export { customerForUser, fetchScoped, resources };

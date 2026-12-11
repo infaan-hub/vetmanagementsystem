@@ -145,10 +145,9 @@ export default function MedicalNotes() {
           <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/doctor/customer"><NavIcon name="clients" />Customers</Link>
+          <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-          <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
           <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
           <Link href="/doctor/medical-notes" className="active" aria-current="page"><NavIcon name="medical-notes" />Medical Notes</Link>
           <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>

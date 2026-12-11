@@ -122,7 +122,7 @@ export default function CustomerLogin() {
           Veterinary Management System Customer Login🐾
         </h1>
         <p className="login-sub" style={{ margin: "0 0 16px", color: "rgba(255,255,255,0.85)", fontSize: "14px" }}>
-          Enter your credentials to access your client portal
+          Enter your credentials to access your customer portal
         </p>
 
         {error && (

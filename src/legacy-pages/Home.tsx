@@ -87,7 +87,7 @@ export default function Home() {
     "/assets/feature-appointment-booking.jpg",
     "/assets/feature-treatment-records.jpg",
     "/assets/feature-doctor-dashboard.jpg",
-    "/assets/feature-client-dashboard.jpg",
+    "/assets/feature-customer-dashboard.jpg",
     "/assets/feature-medical-records.jpg",
   ];
 
@@ -133,7 +133,7 @@ export default function Home() {
       customer: "/customer-dashboard",
     },
     {
-      title: "Client Dashboard",
+      title: "Customer Dashboard",
       description: "Help pet owners see records, reminders, and appointment status.",
       image: featureImages[4],
       alt: "A pet owner viewing their pets' appointments and records",
@@ -159,7 +159,7 @@ export default function Home() {
       alt: "Vital signs being measured for a pet during a veterinary visit",
       audience: "doctor",
       guest: "/doctor/login",
-      doctor: "/allergies",
+      doctor: "/doctor/vitals",
       customer: "/overview",
     },
   ];

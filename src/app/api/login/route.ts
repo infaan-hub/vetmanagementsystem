@@ -1,2 +1,2 @@
-import { clientLogin } from "@/lib/auth-handlers";
-export const POST = clientLogin;
+import { customerLogin } from "@/lib/auth-handlers";
+export const POST = customerLogin;

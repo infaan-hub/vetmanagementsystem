@@ -347,10 +347,10 @@ export default function Visits() {
             const detail = await API.get(`/patients/${form.patient}/`);
             pat = detail.data;
           }
-          const clientId = pat?.client?.id ?? pat?.client;
-          if (!clientId) throw new Error("Patient customer not found");
+          const customerId = pat?.customer?.id ?? pat?.customer;
+          if (!customerId) throw new Error("Patient customer not found");
           await API.post("/receipts/", {
-            client: clientId,
+            customer: customerId,
             amount: (form as any).receipt_amount,
             date: String(form.visit_date || "").slice(0, 10) || new Date().toISOString().slice(0, 10),
             status: (form as any).receipt_status || "Pending",
@@ -398,10 +398,9 @@ export default function Visits() {
           <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/doctor/customer"><NavIcon name="clients" />Customers</Link>
+          <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits" className="active" aria-current="page"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-          <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
           <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
           <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
           <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>

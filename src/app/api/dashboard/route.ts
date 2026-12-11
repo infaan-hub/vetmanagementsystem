@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth";
-import { clientForUser } from "@/lib/resources";
+import { customerForUser } from "@/lib/resources";
 import { detailError, handleError, iso, isoDate, json } from "@/lib/http";
 
 // Daily series for the current calendar month: one bucket per day
@@ -108,17 +108,17 @@ export async function GET(req: Request) {
           where: { date: { gte: windowStart } },
           select: { date: true },
         }),
-        prisma.client.count(),
+        prisma.customer.count(),
         prisma.visit.count(),
         prisma.treatmentPlan.count(),
-        prisma.allergyAlert.count(),
+        prisma.vitalSign.count({ where: { allergyDescription: { not: null } } }),
         prisma.vitalSign.count(),
         prisma.clientNote.count(),
         prisma.medication.count(),
         prisma.document.count(),
         // Clients/Treatments/Medications have no own date column: bucket by
         // the linked user account / visit date instead.
-        prisma.client.findMany({
+        prisma.customer.findMany({
           where: { user: { createdAt: { gte: windowStart } } },
           select: { user: { select: { createdAt: true } } },
         }),
@@ -130,9 +130,9 @@ export async function GET(req: Request) {
           where: { visit: { visitDate: { gte: windowStart } } },
           select: { visit: { select: { visitDate: true } } },
         }),
-        prisma.allergyAlert.findMany({
-          where: { createdAt: { gte: windowStart } },
-          select: { createdAt: true },
+        prisma.vitalSign.findMany({
+          where: { allergyDescription: { not: null }, recordedAt: { gte: windowStart } },
+          select: { recordedAt: true },
         }),
         prisma.vitalSign.findMany({
           where: { recordedAt: { gte: windowStart } },
@@ -187,7 +187,7 @@ export async function GET(req: Request) {
         appointments_series: countSeries(monthWin, appointmentDates.map((a) => a.date)),
         receipts_series: receiptsSeries,
         revenue_series: revenueSeries,
-        clients_count: clientsCount,
+        customers_count: clientsCount,
         visits_count: visitsCount,
         treatments_count: treatmentsCount,
         allergies_count: allergiesCount,
@@ -195,10 +195,10 @@ export async function GET(req: Request) {
         medical_notes_count: medicalNotesCount,
         medications_count: medicationsCount,
         documents_count: documentsCount,
-        clients_series: countSeries(monthWin, clientDates.map((c) => c.user.createdAt)),
+        customers_series: countSeries(monthWin, clientDates.map((c) => c.user.createdAt)),
         visits_series: countSeries(monthWin, visitDates.map((v) => v.visitDate)),
         treatments_series: countSeries(monthWin, treatmentDates.map((t) => t.visit.visitDate)),
-        allergies_series: countSeries(monthWin, allergyDates.map((a) => a.createdAt)),
+        allergies_series: countSeries(monthWin, allergyDates.map((a) => a.recordedAt)),
         vitals_series: countSeries(monthWin, vitalDates.map((v) => v.recordedAt)),
         medical_notes_series: countSeries(monthWin, medicalNoteDates.map((n) => n.createdAt)),
         medications_series: countSeries(monthWin, medicationDates.map((m) => m.visit.visitDate)),
@@ -252,14 +252,14 @@ export async function GET(req: Request) {
         })),
       });
     }
-    const client = await clientForUser(user);
-    if (!client) return detailError(404, "Client not found");
-    const receipts = await prisma.receipt.findMany({ where: { clientId: client.id } });
+    const customer = await customerForUser(user);
+    if (!customer) return detailError(404, "Customer not found");
+    const receipts = await prisma.receipt.findMany({ where: { customerId: customer.id } });
     const total = receipts.reduce((s, r) => s + Number(r.amount), 0);
     return json({
-      dashboard_for: "client",
-      patients_count: await prisma.patient.count({ where: { clientId: client.id } }),
-      appointments_count: await prisma.appointment.count({ where: { clientId: client.id } }),
+      dashboard_for: "customer",
+      patients_count: await prisma.patient.count({ where: { customerId: customer.id } }),
+      appointments_count: await prisma.appointment.count({ where: { customerId: customer.id } }),
       receipts_count: receipts.length,
       receipts_total: total || 0,
     });

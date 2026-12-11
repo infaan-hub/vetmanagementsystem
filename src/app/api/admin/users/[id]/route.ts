@@ -12,7 +12,7 @@ function serializeUser(u: any) {
     phone: u.phone || "",
     role: u.isSuperuser ? "admin" : u.isStaff ? "doctor" : "customer",
     is_active: u.isActive,
-    client_id: u.clients?.[0]?.id ?? null,
+    customer_id: u.customers?.[0]?.id ?? null,
     created_at: iso(u.createdAt),
   };
 }
@@ -33,7 +33,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     const id = Number(idParam);
     if (!Number.isInteger(id)) return detailError(404, "Not found.");
 
-    const existing = await prisma.user.findUnique({ where: { id }, include: { clients: true } });
+    const existing = await prisma.user.findUnique({ where: { id }, include: { customers: true } });
     if (!existing) return detailError(404, "Not found.");
 
     const { fields: f, has } = await parseBody(req);
@@ -77,7 +77,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     const updated = await prisma.user.update({
       where: { id },
       data,
-      include: { clients: true },
+      include: { customers: true },
     });
     return json(serializeUser(updated));
   } catch (e) {

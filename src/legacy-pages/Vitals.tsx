@@ -28,6 +28,8 @@ export default function Vitals() {
     weight_kg: "",
     recorded_at: "",
     notes: "",
+    allergy_description: "",
+    allergy_severity: "",
   });
 
   useEffect(() => {
@@ -86,6 +88,8 @@ export default function Vitals() {
       weight_kg: "",
       recorded_at: "",
       notes: "",
+      allergy_description: "",
+      allergy_severity: "",
     });
   }
 
@@ -108,6 +112,8 @@ export default function Vitals() {
       weight_kg: v.weight_kg ?? "",
       recorded_at: v.recorded_at ? String(v.recorded_at).slice(0, 16) : "",
       notes: v.notes || "",
+      allergy_description: v.allergy_description || v.allergy || "",
+      allergy_severity: v.allergy_severity || "",
     });
     loadVisits(patientId);
   }
@@ -140,6 +146,8 @@ export default function Vitals() {
       ...(form.weight_kg ? { weight_kg: Number(form.weight_kg) } : {}),
       recorded_at: form.recorded_at,
       notes: form.notes || "",
+      ...(form.allergy_description ? { allergy_description: form.allergy_description } : {}),
+      ...(form.allergy_severity ? { allergy_severity: form.allergy_severity } : {}),
     };
 
     try {
@@ -173,10 +181,9 @@ export default function Vitals() {
           <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-          <Link href="/doctor/customer"><NavIcon name="clients" />Customers</Link>
+          <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-          <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
           <Link href="/doctor/vitals" className="active" aria-current="page"><NavIcon name="vitals" />Vitals</Link>
           <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
           <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>
@@ -212,6 +219,10 @@ export default function Vitals() {
         <input type="number" step="0.01" name="weight_kg" value={form.weight_kg} onChange={handleChange} placeholder="Weight kg" />
         <label>Recorded At</label>
         <input type="datetime-local" name="recorded_at" value={form.recorded_at} onChange={handleChange} required />
+        <label>Allergy (optional)</label>
+        <input name="allergy_description" value={form.allergy_description} onChange={handleChange} placeholder="Allergy description (if any)" />
+        <label>Allergy Severity</label>
+        <input name="allergy_severity" value={form.allergy_severity} onChange={handleChange} placeholder="Severity (e.g. High)" />
         <label>Notes</label>
         <textarea name="notes" value={form.notes} onChange={handleChange} placeholder="Notes" />
         <button type="submit">{editingId ? "Update Vitals" : "Add Vitals"}</button>
@@ -267,6 +278,7 @@ export default function Vitals() {
           <strong>{v.patient_name || `Patient ${v.patient}`}</strong>
           <div>{v.recorded_at}</div>
           <div>Temp: {v.temperature}</div>
+          {v.allergy_description || v.allergy ? (<div>Allergy: {v.allergy_description || v.allergy}{v.allergy_severity ? ` (${v.allergy_severity})` : ""}</div>) : null}
           <button type="button" className="action-btn" onClick={() => startEdit(v)}>Edit</button>
           <button type="button" className="action-btn" onClick={() => handleDelete(v.id)}>Delete</button>
         </div>

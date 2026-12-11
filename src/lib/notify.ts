@@ -17,16 +17,16 @@ export async function notifyUser(
   }
 }
 
-export async function notifyClientUser(
-  clientId: number,
+export async function notifyCustomerUser(
+  customerId: number,
   type: string,
   title: string,
   message: string,
   link?: string | null
 ): Promise<void> {
   try {
-    const client = await prisma.client.findUnique({ where: { id: clientId } });
-    if (client) await notifyUser(client.userId, type, title, message, link);
+    const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+    if (customer) await notifyUser(customer.userId, type, title, message, link);
   } catch (e) {
     console.error("[notify] failed", e);
   }

@@ -18,7 +18,7 @@ export default function Patients() {
   const latestPhotoTokenRef = useRef(0);
   const [patients, setPatients] = useState<any[]>([]);
   const [currentClient, setCurrentClient] = useState<any>(null);
-  const [clients, setClients] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
   const [patientSearch, setPatientSearch] = useState("");
@@ -34,11 +34,11 @@ export default function Patients() {
     color: "",
     date_of_birth: "",
     weight_kg: "",
-    client: "",
+    customer: "",
     photo: null,
   });
 
-  // Doctors/admins have no "current client": they pick the owning customer
+  // Doctors/admins have no "current customer": they pick the owning customer
   // in the form and see all patients. Customers are scoped to themselves.
   const role = typeof window !== "undefined" ? getRole() : "customer";
   const isDoctor = role === "doctor";
@@ -128,11 +128,11 @@ export default function Patients() {
 
   async function initPage() {
     // Restore the process draft immediately so Back/Continue can never
-    // persist the still-empty default form while the client is loading;
-    // loadCurrentClient merges the client id in afterwards.
+    // persist the still-empty default form while the customer is loading;
+    // loadCurrentClient merges the customer id in afterwards.
     loadDraft();
-    const client = await loadCurrentClient();
-    await loadPatients(client);
+    const customer = await loadCurrentClient();
+    await loadPatients(customer);
   }
 
   function toList(data) {
@@ -149,8 +149,8 @@ export default function Patients() {
         ? ""
         : String(
             activeClient?.id ??
-            activeClient?.client_id ??
-            localStorage.getItem("client_id") ??
+            activeClient?.customer_id ??
+            localStorage.getItem("customer_id") ??
             ""
           );
 
@@ -162,7 +162,7 @@ export default function Patients() {
 
       if (activeClientId) {
         list = list.filter(
-          (p) => String(p?.client?.id ?? p?.client_id ?? p?.client ?? "") === activeClientId
+          (p) => String(p?.customer?.id ?? p?.customer_id ?? p?.customer ?? "") === activeClientId
         );
       }
 
@@ -183,21 +183,21 @@ export default function Patients() {
     setLoadingClient(true);
     if (isDoctor || isAdmin) {
       try {
-        const res = await API.get("/clients/");
-        setClients(toList(res.data));
+        const res = await API.get("/customers/");
+        setCustomers(toList(res.data));
       } catch (_err) {
-        setClients([]);
+        setCustomers([]);
       }
       setCurrentClient(null);
       setLoadingClient(false);
       return null;
     }
-    const storedClientId = String(localStorage.getItem("client_id") || "");
+    const storedClientId = String(localStorage.getItem("customer_id") || "");
     const username = String(localStorage.getItem("username") || "").toLowerCase();
     const email = String(localStorage.getItem("email") || "").toLowerCase();
 
     try {
-      const res = await API.get("/clients/");
+      const res = await API.get("/customers/");
       const list = toList(res.data);
       if (!list.length) {
         setCurrentClient(null);
@@ -206,18 +206,18 @@ export default function Patients() {
       }
 
       const matched =
-        list.find((c) => String(c?.id ?? c?.client_id ?? "") === storedClientId) ||
+        list.find((c) => String(c?.id ?? c?.customer_id ?? "") === storedClientId) ||
         list.find((c) => String(c?.username || "").toLowerCase() === username) ||
         list.find((c) => String(c?.email || "").toLowerCase() === email) ||
         list[0];
 
       setCurrentClient(matched);
-      const clientId = String(matched?.id ?? matched?.client_id ?? "");
-      if (clientId) localStorage.setItem("client_id", clientId);
+      const customerId = String(matched?.id ?? matched?.customer_id ?? "");
+      if (customerId) localStorage.setItem("customer_id", customerId);
 
       setForm((s) => ({
         ...s,
-        client: clientId,
+        customer: customerId,
       }));
       return matched;
     } catch (_err) {
@@ -366,7 +366,7 @@ export default function Patients() {
       color: "",
       date_of_birth: "",
       weight_kg: "",
-      client: String(currentClient?.id ?? currentClient?.client_id ?? ""),
+      customer: String(currentClient?.id ?? currentClient?.customer_id ?? ""),
       photo: null,
     });
     setPhotoPreviewUrl("");
@@ -386,7 +386,7 @@ export default function Patients() {
       color: p.color || "",
       date_of_birth: p.date_of_birth || "",
       weight_kg: p.weight_kg || "",
-      client: String(p.client?.id ?? p.client ?? ""),
+      customer: String(p.customer?.id ?? p.customer ?? ""),
       photo: null,
     };
     const existingPhoto =
@@ -417,14 +417,14 @@ export default function Patients() {
   async function handleSubmit(e) {
     e.preventDefault();
     const activeClientId = String(
-      form.client ||
+      form.customer ||
       currentClient?.id ||
-      currentClient?.client_id ||
-      localStorage.getItem("client_id") ||
+      currentClient?.customer_id ||
+      localStorage.getItem("customer_id") ||
       ""
     );
-    // Regular customers don't need a pre-loaded client id: the API provisions
-    // their client profile on first patient creation. Only admin/doctor
+    // Regular customers don't need a pre-loaded customer id: the API provisions
+    // their customer profile on first patient creation. Only admin/doctor
     // flows must pick an explicit customer.
     const needsClient = isAdmin || isDoctor;
     if (!form.name || !form.species || !form.gender || (needsClient && !activeClientId)) {
@@ -434,10 +434,10 @@ export default function Patients() {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => {
       if (v === null || v === undefined || v === "") return;
-      if (k === "photo" || k === "client") return;
+      if (k === "photo" || k === "customer") return;
       fd.append(k, v);
     });
-    fd.append("client", activeClientId);
+    fd.append("customer", activeClientId);
     if (photoDataUrl) {
       fd.append("photo_data", photoDataUrl);
     }
@@ -479,7 +479,7 @@ export default function Patients() {
         err?.response?.data?.gender?.[0] ||
         err?.response?.data?.name?.[0] ||
         err?.response?.data?.species?.[0] ||
-        err?.response?.data?.client?.[0];
+        err?.response?.data?.customer?.[0];
       setStatus(apiDetail || "Failed to save patient");
     }
   }
@@ -500,10 +500,9 @@ export default function Patients() {
             <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
             <Link href="/patients" className="active" aria-current="page"><NavIcon name="patients" />Patients</Link>
             <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
-            <Link href="/doctor/customer"><NavIcon name="clients" />Clients</Link>
+            <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
             <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
             <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
-            <Link href="/doctor/allergies"><NavIcon name="allergies" />Allergies</Link>
             <Link href="/doctor/vitals"><NavIcon name="vitals" />Vitals</Link>
             <Link href="/doctor/medical-notes"><NavIcon name="medical-notes" />Medical Notes</Link>
             <Link href="/doctor/medications"><NavIcon name="medications" />Medications</Link>
@@ -620,17 +619,17 @@ export default function Patients() {
           placeholder="Weight kg"
           autoComplete="off"
         />
-        <label htmlFor={isAdmin || isDoctor ? "patient-client" : "customer-display"}>Customer</label>
+        <label htmlFor={isAdmin || isDoctor ? "patient-customer" : "customer-display"}>Customer</label>
         {isAdmin || isDoctor ? (
           <select
-            id="patient-client"
-            name="client"
-            value={form.client}
+            id="patient-customer"
+            name="customer"
+            value={form.customer}
             onChange={handleChange}
             required
           >
             <option value="">Select customer</option>
-            {clients.map((c: any) => (
+            {customers.map((c: any) => (
               <option key={c.id} value={c.id}>
                 {c.full_name || c.username || c.id}
               </option>

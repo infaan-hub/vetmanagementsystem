@@ -21,11 +21,11 @@ export async function GET(req: Request) {
 
     const appointments = await prisma.appointment.findMany({
       where: { status: "Scheduled", date: { gte: now, lte: soon } },
-      include: { client: true, patient: true },
+      include: { customer: true, patient: true },
       take: 200,
     });
     for (const a of appointments) {
-      const userId = a.client?.userId;
+      const userId = a.customer?.userId;
       if (!userId) continue;
       const marker = `appointment #${a.id}`;
       const existing = await prisma.notification.findFirst({
@@ -45,11 +45,11 @@ export async function GET(req: Request) {
     const expiryWindowEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const expiringDocs = await prisma.document.findMany({
       where: { expiryDate: { not: null, gte: todayStart, lte: expiryWindowEnd } },
-      include: { patient: { include: { client: true } } },
+      include: { patient: { include: { customer: true } } },
       take: 200,
     });
     for (const d of expiringDocs) {
-      const userId = d.patient?.client?.userId;
+      const userId = d.patient?.customer?.userId;
       if (!userId || !d.expiryDate) continue;
       const marker = `document #${d.id}`;
       const existing = await prisma.notification.findFirst({

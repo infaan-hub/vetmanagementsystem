@@ -19,7 +19,7 @@ export default function CustomerDashboard() {
     full_name: "Customer",
     username: storedUsername,
     email: storedEmail || "-",
-    client_id: "-",
+    customer_id: "-",
   });
 
   const [stats, setStats] = useState({
@@ -74,14 +74,14 @@ export default function CustomerDashboard() {
         API.get("/appointments/"),
         API.get("/receipts/"),
         API.get("/visits/"),
-        API.get("/clients/"),
+        API.get("/customers/"),
       ]);
 
       const patients = patientsRes.status === "fulfilled" ? toList(patientsRes.value.data) : [];
       const appointments = appointmentsRes.status === "fulfilled" ? toList(appointmentsRes.value.data) : [];
       const receipts = receiptsRes.status === "fulfilled" ? toList(receiptsRes.value.data) : [];
       const visits = visitsRes.status === "fulfilled" ? toList(visitsRes.value.data) : [];
-      const clients = clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : [];
+      const customers = clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : [];
 
       const paidCount = receipts.filter((r) => String(r?.status || "").toLowerCase() === "paid").length;
       const receiptsTotal = receipts.reduce((sum, r) => sum + (Number.parseFloat(r?.amount) || 0), 0);
@@ -94,13 +94,13 @@ export default function CustomerDashboard() {
         receipts_total: receiptsTotal,
       });
 
-      const firstClient = clients[0];
+      const firstClient = customers[0];
       if (firstClient) {
         setProfile({
           full_name: firstClient.full_name || firstClient.name || firstClient.username || "Customer",
           username: firstClient.username || storedUsername || "customer",
           email: firstClient.email || storedEmail || "-",
-          client_id: firstClient.client_id || firstClient.id || "-",
+          customer_id: firstClient.customer_id || firstClient.id || "-",
         });
       }
 
@@ -469,7 +469,7 @@ body{
             <div className="panel">
               <h3>Quick summary</h3>
               <p className="small">
-                Showing data for: <strong>{profile.full_name}</strong> ({profile.client_id})
+                Showing data for: <strong>{profile.full_name}</strong> ({profile.customer_id})
               </p>
 
               <ul className="small">
