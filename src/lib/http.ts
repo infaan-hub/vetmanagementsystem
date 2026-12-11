@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 export function json(data: unknown, status = 200): NextResponse {
   return NextResponse.json(data as never, { status });
@@ -6,6 +7,53 @@ export function json(data: unknown, status = 200): NextResponse {
 
 export function detailError(status: number, detail: string): NextResponse {
   return NextResponse.json({ detail }, { status });
+}
+
+export function parseCookies(req: Request): Record<string, string> {
+  const header = req.headers.get("cookie") || "";
+  const out: Record<string, string> = {};
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const raw = part.slice(idx + 1).trim();
+    try {
+      out[key] = decodeURIComponent(raw);
+    } catch {
+      out[key] = raw;
+    }
+  }
+  return out;
+}
+
+function cookieSecure(req: Request): boolean {
+  const host = req.headers.get("host") || "";
+  return !host.startsWith("localhost") && !host.startsWith("127.0.0.1");
+}
+
+/** Attach httpOnly auth cookies (access 60m / refresh 1d) to a response. */
+export function appendAuthCookies(
+  res: NextResponse,
+  req: Request,
+  tokens: { access: string; refresh: string }
+): NextResponse {
+  const secure = cookieSecure(req) ? "; Secure" : "";
+  res.headers.append(
+    "Set-Cookie",
+    `access_token=${encodeURIComponent(tokens.access)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600${secure}`
+  );
+  res.headers.append(
+    "Set-Cookie",
+    `refresh_token=${encodeURIComponent(tokens.refresh)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secure}`
+  );
+  return res;
+}
+
+export function clearAuthCookies(res: NextResponse, req: Request): NextResponse {
+  const secure = cookieSecure(req) ? "; Secure" : "";
+  res.headers.append("Set-Cookie", `access_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  res.headers.append("Set-Cookie", `refresh_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  return res;
 }
 
 export interface ParsedBody {
@@ -112,6 +160,9 @@ export function fail(status: number, detail: string): never {
 export function handleError(e: unknown): NextResponse {
   if (e instanceof HttpError) {
     return detailError(e.status, e.message);
+  }
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    return detailError(400, "A record with the same unique value already exists.");
   }
   console.error("[api] unhandled error", e);
   return detailError(500, "Internal server error");

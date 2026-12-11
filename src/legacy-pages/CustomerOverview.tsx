@@ -42,7 +42,7 @@ export default function CustomerOverview() {
           vitals: "/vitals/",
           medical_notes: "/medical-notes/",
           medications: "/medications/",
-          documents: "/documents/",
+          documents: "/documents/?include_file=1",
           treatments: "/treatments/",
         };
 

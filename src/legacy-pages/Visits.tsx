@@ -38,9 +38,11 @@ export default function Visits() {
     discharge_outcome: "",
     discharge_instructions: "",
     next_appointment: "",
+    next_appointment_at: "",
   });
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [visitSearch, setVisitSearch] = useState("");
   const effectiveShowForm = isProcess ? true : showRegisterForm;
 
   const DRAFT_KEY = "visitProcessDraft";
@@ -157,9 +159,10 @@ export default function Visits() {
     }
   }
 
-  async function loadVisits() {
+  async function loadVisits(searchTerm: string | null = null) {
     try {
-      const res = await API.get("/visits/");
+      const q = (searchTerm ?? visitSearch).trim();
+      const res = await API.get(q ? `/visits/?limit=200&search=${encodeURIComponent(q)}` : "/visits/?limit=200");
       setVisits(toList(res.data));
     } catch (err) {
       console.error(err);
@@ -184,6 +187,7 @@ export default function Visits() {
       discharge_outcome: "",
       discharge_instructions: "",
       next_appointment: "",
+      next_appointment_at: "",
     });
   }
 
@@ -193,6 +197,7 @@ export default function Visits() {
     if (name === "patient") {
       next.appointment = "";
       next.next_appointment = "";
+      next.next_appointment_at = "";
     }
     if (name === "visit_source" && value !== "Appointment") {
       next.appointment = "";
@@ -218,6 +223,7 @@ export default function Visits() {
       discharge_outcome: v.discharge_outcome || "",
       discharge_instructions: v.discharge_instructions || "",
       next_appointment: String(v.next_appointment?.id ?? v.next_appointment ?? ""),
+      next_appointment_at: v.next_appointment_date ? String(v.next_appointment_date).slice(0, 16) : "",
     };
     setEditingId(v.id);
     setForm(nextForm);
@@ -268,7 +274,7 @@ export default function Visits() {
       location: form.location || null,
       discharge_outcome: form.discharge_outcome || null,
       discharge_instructions: showDischarge ? form.discharge_instructions || null : null,
-      next_appointment: showDischarge ? form.next_appointment || null : null,
+      next_appointment_at: showDischarge ? form.next_appointment_at || null : null,
     };
 
     try {
@@ -423,14 +429,7 @@ export default function Visits() {
         <label>Discharge Instructions</label>
         <textarea name="discharge_instructions" value={form.discharge_instructions} onChange={handleChange} placeholder="Owner instructions" />
         <label>Next Appointment</label>
-        <select name="next_appointment" value={form.next_appointment} onChange={handleChange}>
-          <option value="">None</option>
-          {patientAppointments.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.patient_name || `Patient ${a.patient}`} — {a.date || ""}
-            </option>
-          ))}
-        </select>
+        <input type="datetime-local" name="next_appointment_at" value={form.next_appointment_at} onChange={handleChange} />
         </>
         ) : null}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -466,6 +465,18 @@ export default function Visits() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Visits 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search visits..."
+            aria-label="Search visits"
+            value={visitSearch}
+            onChange={(e) => {
+              const v = e.target.value;
+              setVisitSearch(v);
+              loadVisits(v);
+            }}
+            style={{ width: "auto", flex: "1 1 180px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
 {!isProcess ? (
           <button
             type="button"
@@ -499,7 +510,7 @@ export default function Visits() {
             {v.started_at || v.ended_at ? (<div>Started: {v.started_at ? String(v.started_at).replace("T", " ").slice(0, 16) : "-"} · Ended: {v.ended_at ? String(v.ended_at).replace("T", " ").slice(0, 16) : "-"}</div>) : null}
             {v.room || v.location ? (<div>{[v.room ? `Room: ${v.room}` : "", v.location ? `Location: ${v.location}` : ""].filter(Boolean).join(" · ")}</div>) : null}
             {v.discharge_outcome ? <div>Outcome: {v.discharge_outcome}</div> : null}
-            {v.next_appointment ? (<div>Next appointment: {appointments.find((a) => String(a.id) === String(v.next_appointment))?.date || v.next_appointment}</div>) : null}
+            {v.next_appointment || v.next_appointment_date ? (<div>Next appointment: {v.next_appointment_date ? String(v.next_appointment_date).replace("T", " ").slice(0, 16) : appointments.find((a) => String(a.id) === String(v.next_appointment))?.date || v.next_appointment}</div>) : null}
             <div>
               <button type="button" className="action-btn" onClick={() => startEdit(v)}>Edit</button>
               <button type="button" className="action-btn" onClick={() => handleDelete(v.id)}>Delete</button>

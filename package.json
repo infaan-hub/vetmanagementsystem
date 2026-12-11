@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:smoke": "node tests/patient_process_test.mjs && node tests/visit_process_test.mjs && node tests/auth_smoke.mjs && node tests/cleanup.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -24,7 +25,10 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.5.29",
     "prisma": "^6.19.0",
+    "puppeteer-core": "^26.1.0",
     "typescript": "^5.9.0"
   }
 }

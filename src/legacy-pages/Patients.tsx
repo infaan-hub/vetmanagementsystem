@@ -20,6 +20,7 @@ export default function Patients() {
   const [clients, setClients] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const [patientSearch, setPatientSearch] = useState("");
   const [loadingClient, setLoadingClient] = useState(true);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
   const [photoDataUrl, setPhotoDataUrl] = useState("");
@@ -140,7 +141,7 @@ export default function Patients() {
     return [];
   }
 
-  async function loadPatients(clientOverride = null) {
+  async function loadPatients(clientOverride = null, searchTerm: string | null = null) {
     try {
       const activeClient = clientOverride || currentClient;
       const activeClientId = isDoctor || isAdmin
@@ -152,7 +153,10 @@ export default function Patients() {
             ""
           );
 
-      const res = await API.get("/patients/");
+      const q = (searchTerm ?? patientSearch).trim();
+      const params = new URLSearchParams({ include_photo: "1", limit: "200" });
+      if (q) params.set("search", q);
+      const res = await API.get(`/patients/?${params.toString()}`);
       let list = toList(res.data);
 
       if (activeClientId) {
@@ -681,6 +685,18 @@ export default function Patients() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Patients 🐾</h2>
+          <input
+            type="search"
+            placeholder="Search patients..."
+            aria-label="Search patients"
+            value={patientSearch}
+            onChange={(e) => {
+              const v = e.target.value;
+              setPatientSearch(v);
+              loadPatients(currentClient, v);
+            }}
+            style={{ width: "auto", flex: "1 1 180px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
+          />
 {!isProcess ? (
           <button
             type="button"

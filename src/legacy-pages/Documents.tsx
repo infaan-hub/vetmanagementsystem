@@ -60,7 +60,7 @@ export default function Documents() {
 
   async function loadDocuments() {
     try {
-      const res = await API.get("/documents/");
+      const res = await API.get("/documents/?include_file=1");
       setDocuments(toList(res.data));
     } catch (err) {
       console.error(err);

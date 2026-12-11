@@ -1,15 +1,3 @@
-const SECTION_ENDPOINTS = {
-  allergies: "/allergies/",
-  visits: "/visits/",
-  vitals: "/vitals/",
-  medical_notes: "/medical-notes/",
-  medications: "/medications/",
-  documents: "/documents/",
-  treatments: "/treatments/",
-  appointments: "/appointments/",
-  receipts: "/receipts/",
-};
-
 function toList(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.results)) return data.results;
@@ -38,19 +26,38 @@ export function getPatientIdFromRecord(sectionKey, item, visitPatientMap) {
 }
 
 export async function loadPatientReportData(API, patientId) {
-  const [patientsRes, clientsRes, ...sectionResults] = await Promise.allSettled([
-    API.get("/patients/"),
+  // Phase 1: the patient detail (includes photo data) + clients list.
+  const [patientRes, clientsRes] = await Promise.allSettled([
+    API.get(`/patients/${patientId}/`),
     API.get("/clients/"),
-    ...Object.values(SECTION_ENDPOINTS).map((url) => API.get(url)),
   ]);
-
-  const patients = patientsRes.status === "fulfilled" ? toList(patientsRes.value.data) : [];
+  let patient = patientRes.status === "fulfilled" ? patientRes.value.data : null;
+  if (!patient || Array.isArray(patient)) {
+    const listRes = await API.get("/patients/").catch(() => null);
+    const patients = listRes ? toList(listRes.data) : [];
+    patient = patients.find((p) => normalizeId(p.id ?? p.patient_id) === normalizeId(patientId)) || patient;
+  }
   const clients = clientsRes.status === "fulfilled" ? toList(clientsRes.value.data) : [];
-  const patient = patients.find((p) => normalizeId(p.id ?? p.patient_id) === normalizeId(patientId));
   const patientClientId = normalizeId(patient?.client?.id ?? patient?.client_id ?? patient?.client);
 
+  // Phase 2: only this patient's sections, filtered server-side.
+  const pid = encodeURIComponent(String(patientId));
+  const sectionUrls = {
+    allergies: `/allergies/?patient=${pid}`,
+    visits: `/visits/?patient=${pid}`,
+    vitals: `/vitals/?patient=${pid}`,
+    medical_notes: `/medical-notes/?patient=${pid}`,
+    medications: `/medications/?patient=${pid}`,
+    documents: `/documents/?patient=${pid}`,
+    treatments: `/treatments/?patient=${pid}`,
+    appointments: `/appointments/?patient=${pid}`,
+    receipts: patientClientId ? `/receipts/?client=${encodeURIComponent(patientClientId)}` : "/receipts/",
+  };
+  const keys = Object.keys(sectionUrls);
+  const sectionResults = await Promise.allSettled(keys.map((k) => API.get(sectionUrls[k])));
+
   const sections = {};
-  const visitItems = sectionResults[Object.keys(SECTION_ENDPOINTS).indexOf("visits")];
+  const visitItems = sectionResults[keys.indexOf("visits")];
   const visits = visitItems?.status === "fulfilled" ? toList(visitItems.value.data) : [];
   const visitPatientMap = {};
   visits.forEach((visit) => {
@@ -61,7 +68,7 @@ export async function loadPatientReportData(API, patientId) {
     }
   });
 
-  Object.keys(SECTION_ENDPOINTS).forEach((key, idx) => {
+  keys.forEach((key, idx) => {
     const r = sectionResults[idx];
     const items = r.status === "fulfilled" ? toList(r.value.data) : [];
     if (key === "receipts") {

@@ -23,8 +23,6 @@ export default function AdminLogin() {
     try {
       const res = await API.post("/admin/login/", form);
 
-      localStorage.setItem("access_token", res.data.access);
-      localStorage.setItem("refresh_token", res.data.refresh);
       localStorage.setItem("username", res.data?.user?.username || form.username);
       if (res.data?.user?.email) localStorage.setItem("email", res.data.user.email);
 

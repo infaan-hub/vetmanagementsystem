@@ -145,6 +145,7 @@ export const serializers: Record<string, (row: any) => any> = {
     patient_name: r.patient?.name ?? "",
     appointment: r.appointmentId ?? null,
     next_appointment: r.nextAppointmentId ?? null,
+    next_appointment_date: iso(r.nextAppointment?.date) ?? null,
     updated_by: r.updatedById ?? null,
     visit_type: r.visitType,
     priority: r.priority,
@@ -264,8 +265,26 @@ interface ResourceConfig {
 }
 
 function visitInclude() {
-  return { patient: true };
+  return { patient: true, nextAppointment: true };
 }
+
+const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
+
+// `?search=` builders per resource (case-insensitive substring match).
+const SEARCH_BUILDERS: Record<string, (q: string) => any> = {
+  clients: (q) => ({ fullName: contains(q) }),
+  patients: (q) => ({ OR: [{ name: contains(q) }, { species: contains(q) }, { breed: contains(q) }, { patientId: contains(q) }] }),
+  appointments: (q) => ({ OR: [{ patient: { name: contains(q) } }, { reason: contains(q) }] }),
+  receipts: (q) => ({ OR: [{ status: contains(q) }, { client: { fullName: contains(q) } }] }),
+  allergies: (q) => ({ OR: [{ description: contains(q) }, { patient: { name: contains(q) } }] }),
+  visits: (q) => ({ OR: [{ patient: { name: contains(q) } }, { visitType: contains(q) }, { visitRef: contains(q) }, { room: contains(q) }, { location: contains(q) }] }),
+  vitals: (q) => ({ notes: contains(q) }),
+  communications: (q) => ({ message: contains(q) }),
+  "medical-notes": (q) => ({ note: contains(q) }),
+  medications: (q) => ({ OR: [{ name: contains(q) }, { notes: contains(q) }] }),
+  documents: (q) => ({ OR: [{ documentType: contains(q) }, { fileName: contains(q) }, { description: contains(q) }] }),
+  treatments: (q) => ({ OR: [{ diagnosis: contains(q) }, { treatmentDescription: contains(q) }] }),
+};
 // For resources hanging off a Visit (notes/medications/treatments), the
 // patient is reached through the visit relation.
 function visitChildInclude() {
@@ -340,6 +359,10 @@ const resources: Record<string, ResourceConfig> = {
     include: patientInclude(),
     scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
     owns: (row, _u, client) => !!client && row.clientId === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { patientId: p } : {};
+    },
     createData: async (user, client, body) => {
       const f = body.fields;
       const patient = await requirePatient(f.patient);
@@ -372,6 +395,10 @@ const resources: Record<string, ResourceConfig> = {
     include: { client: true },
     scopeWhere: (_u, client) => (client ? { clientId: client.id } : { id: -1 }),
     owns: (row, _u, client) => !!client && row.clientId === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const c = toIntOrNull(sp.get("client"));
+      return c ? { clientId: c } : {};
+    },
     createData: async (_u, _c, body) => {
       const f = body.fields;
       const clientRow = await requireClientRow(f.client);
@@ -403,6 +430,10 @@ const resources: Record<string, ResourceConfig> = {
     include: patientInclude(),
     scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
     owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { patientId: p } : {};
+    },
     createData: async (_u, _c, body) => {
       const f = body.fields;
       const patient = await requirePatient(f.patient);
@@ -441,6 +472,10 @@ const resources: Record<string, ResourceConfig> = {
       client ? { OR: [{ visit: { patient: { clientId: client.id } } }, { patient: { clientId: client.id } }] } : { id: -1 },
     owns: (row, _u, client) =>
       !!client && (row.visit?.patient?.clientId === client.id || row.patient?.clientId === client.id),
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { OR: [{ patientId: p }, { visit: { patientId: p } }] } : {};
+    },
     createData: async (_u, _c, body) => vitalFields(body),
     updateData: async (_row, _u, _c, body) => vitalFields(body, true),
   },
@@ -538,6 +573,10 @@ const resources: Record<string, ResourceConfig> = {
     include: patientInclude(),
     scopeWhere: (_u, client) => (client ? { patient: { clientId: client.id } } : { id: -1 }),
     owns: (row, _u, client) => !!client && row.patient?.clientId === client.id,
+    filterWhere: (_u, _c, sp) => {
+      const p = toIntOrNull(sp.get("patient"));
+      return p ? { patientId: p } : {};
+    },
     createData: async (_u, _c, body) => documentFields(body, true),
     updateData: async (_row, _u, _c, body) => documentFields(body, false),
   },
@@ -693,7 +732,15 @@ async function visitFields(body: ParsedBody, userId?: number, existingId?: numbe
         data.nextAppointmentId = null;
       }
     }
-  } else if (isUpdate || body.has("discharge_instructions") || body.has("next_appointment")) {
+    // Optional next-appointment date: the generic handlers create/reschedule
+    // the follow-up Appointment after the visit write (see syncNextAppointment).
+    const nextAtRaw = f.next_appointment_at ?? f.next_appointment_date ?? f.nextAppointmentAt;
+    if (body.has("next_appointment_at") || body.has("next_appointment_date") || body.has("nextAppointmentAt")) {
+      const d = toDateOrNull(nextAtRaw);
+      if (!d && str(nextAtRaw)) fail(400, "Invalid next appointment date");
+      if (d) data.__nextAppointmentAt = d;
+    }
+  } else if (isUpdate || body.has("discharge_instructions") || body.has("next_appointment") || body.has("next_appointment_at")) {
     data.dischargeInstructions = null;
     data.nextAppointmentId = null;
   }
@@ -843,6 +890,22 @@ async function fetchScoped(
   return cfg.owns(row, user, client) ? row : null;
 }
 
+// Create (or reschedule) the follow-up appointment selected as a datetime
+// on the visit allocation step, and link it as the visit's next appointment.
+async function syncNextAppointment(row: any, when: Date) {
+  const patient = await prisma.patient.findUnique({ where: { id: row.patientId } });
+  if (!patient) return row;
+  if (row.nextAppointmentId) {
+    await prisma.appointment.update({ where: { id: row.nextAppointmentId }, data: { date: when } });
+  } else {
+    const appt = await prisma.appointment.create({
+      data: { patientId: row.patientId, clientId: patient.clientId, date: when, reason: "Follow-up appointment" },
+    });
+    await prisma.visit.update({ where: { id: row.id }, data: { nextAppointmentId: appt.id } });
+  }
+  return prisma.visit.findUnique({ where: { id: row.id }, include: visitInclude() });
+}
+
 export function resourceHandlers(name: string) {
   const cfg = resources[name];
   const serialize = serializers[name];
@@ -858,19 +921,35 @@ export function resourceHandlers(name: string) {
     try {
       const { user, client, error } = await withUser(req);
       if (error) return error;
+      const sp = req.nextUrl.searchParams;
       const where: any = user!.isStaff && cfg.mode !== "clients" ? {} : cfg.scopeWhere(user!, client);
-      const merged = { ...where, ...(cfg.filterWhere ? cfg.filterWhere(user!, client, req.nextUrl.searchParams) : {}) };
-      // Deep-merge OR scope (vitals) with filter keys safely.
-      const finalWhere =
-        Object.keys(merged).length > 1 && merged.OR
-          ? { AND: [merged] }
-          : merged;
+      const merged = { ...where, ...(cfg.filterWhere ? cfg.filterWhere(user!, client, sp) : {}) };
+      const andParts: any[] = [merged];
+      const q = sp.get("search")?.trim();
+      const searchBuilder = SEARCH_BUILDERS[name];
+      if (q && searchBuilder) andParts.push(searchBuilder(q));
+      const finalWhere = andParts.length > 1 ? { AND: andParts } : merged;
+      const limitRaw = toIntOrNull(sp.get("limit"));
+      const take = limitRaw !== null ? Math.min(Math.max(limitRaw, 1), 200) : undefined;
+      const offsetRaw = toIntOrNull(sp.get("offset"));
+      const skip = offsetRaw !== null && offsetRaw > 0 ? offsetRaw : undefined;
       const rows = await cfg.delegate.findMany({
         where: finalWhere,
         include: cfg.include,
         orderBy: cfg.orderBy ?? { id: "asc" },
+        ...(take !== undefined ? { take } : {}),
+        ...(skip !== undefined ? { skip } : {}),
       });
-      return json(rows.map(serialize));
+      // Heavy binary fields are stripped from lists unless explicitly
+      // requested (?include_photo=1 / ?include_file=1); detail routes keep them.
+      const includePhoto = sp.get("include_photo") === "1";
+      const includeFile = sp.get("include_file") === "1";
+      const shaped = rows.map((r: any) => {
+        if (name === "patients" && !includePhoto) return { ...r, photoData: null };
+        if (name === "documents" && !includeFile) return { ...r, fileData: null };
+        return r;
+      });
+      return json(shaped.map(serialize));
     } catch (e) {
       return handleError(e);
     }
@@ -885,7 +964,11 @@ export function resourceHandlers(name: string) {
       }
       const body = await parseBody(req);
       const data = await cfg.createData(user!, client, body);
-      const row = await cfg.delegate.create({ data, include: cfg.include });
+      const { __nextAppointmentAt, ...prismaData } = data;
+      let row = await cfg.delegate.create({ data: prismaData, include: cfg.include });
+      if (name === "visits" && __nextAppointmentAt) {
+        row = (await syncNextAppointment(row, __nextAppointmentAt as Date)) ?? row;
+      }
       return json(serialize(row), 201);
     } catch (e) {
       return handleError(e);
@@ -917,7 +1000,11 @@ export function resourceHandlers(name: string) {
       if (!existing) return detailError(404, "Not found.");
       const body = await parseBody(req);
       const data = await cfg.updateData(existing, user!, client, body);
-      const row = await cfg.delegate.update({ where: { id: existing.id }, data, include: cfg.include });
+      const { __nextAppointmentAt, ...prismaData } = data;
+      let row = await cfg.delegate.update({ where: { id: existing.id }, data: prismaData, include: cfg.include });
+      if (name === "visits" && __nextAppointmentAt) {
+        row = (await syncNextAppointment(row, __nextAppointmentAt as Date)) ?? row;
+      }
       return json(serialize(row));
     } catch (e) {
       return handleError(e);

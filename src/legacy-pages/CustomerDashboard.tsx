@@ -409,6 +409,20 @@ body{
                 <strong>{profile.full_name || profile.username}</strong>
               </p>
               <p>Email: {profile.email || "-"}</p>
+              <a
+                href="/profile"
+                className="logout-btn"
+                style={{ background: "rgba(0,0,0,.85)", textDecoration: "none", display: "block", textAlign: "center", marginBottom: 8 }}
+              >
+                My Profile
+              </a>
+              <a
+                href="/change-password"
+                className="logout-btn"
+                style={{ background: "rgba(0,0,0,.85)", textDecoration: "none", display: "block", textAlign: "center", marginBottom: 8 }}
+              >
+                Change Password
+              </a>
               <button
                 className="logout-btn"
                 onClick={(e) => {

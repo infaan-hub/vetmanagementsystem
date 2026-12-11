@@ -812,6 +812,20 @@ export default function DoctorDashboard() {
         <div className="sidebar-profile">
           <p className="sidebar-profile-name">Dr. {displayName}</p>
           <p className="sidebar-profile-email">{profile.email}</p>
+          <a
+            href="/profile"
+            className="logout-btn"
+            style={{ display: "block", textAlign: "center", textDecoration: "none", background: "rgba(0,0,0,.85)", marginBottom: 8 }}
+          >
+            My Profile
+          </a>
+          <a
+            href="/change-password"
+            className="logout-btn"
+            style={{ display: "block", textAlign: "center", textDecoration: "none", background: "rgba(0,0,0,.85)", marginBottom: 8 }}
+          >
+            Change Password
+          </a>
           <button type="button" className="logout-btn" onClick={handleLogout}>
             Logout
           </button>

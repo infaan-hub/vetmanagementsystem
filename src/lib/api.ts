@@ -3,17 +3,14 @@ import axios from "axios";
 // Same-origin by default in the Next.js deployment: pages call e.g.
 // API.get("/patients/") against this "/api" base URL, exactly as they did
 // against `${BACKEND_URL}/api/` when the backend was Django on Render.
+// Auth uses httpOnly cookies set by the API (access 60m / refresh 1d with
+// server-side rotation); no tokens are stored in JavaScript-readable storage.
 const configuredBackend =
   process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_REACT_APP_BACKEND_URL;
 
 const backendUrl = (configuredBackend || "").replace(/\/+$/, "");
 const apiBaseUrl = backendUrl ? `${backendUrl}/api` : "/api";
 export const BACKEND_URL = backendUrl;
-
-let ACCESS_TOKEN: string | null =
-  typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
-let REFRESH_TOKEN: string | null =
-  typeof window !== "undefined" ? localStorage.getItem("refresh_token") : null;
 
 // ------------------
 // Axios instance
@@ -25,23 +22,7 @@ const API = axios.create({
 });
 
 // ------------------
-// Request interceptor to attach access token
-// ------------------
-API.interceptors.request.use(
-  (req) => {
-    ACCESS_TOKEN = localStorage.getItem("access_token") || null;
-    REFRESH_TOKEN = localStorage.getItem("refresh_token") || null;
-
-    if (ACCESS_TOKEN) {
-      req.headers.Authorization = `Bearer ${ACCESS_TOKEN}`;
-    }
-    return req;
-  },
-  (error) => Promise.reject(error)
-);
-
-// ------------------
-// Response interceptor to handle 401 and refresh token
+// Response interceptor: one silent cookie refresh + retry on 401
 // ------------------
 API.interceptors.response.use(
   (res) => res,
@@ -55,25 +36,17 @@ API.interceptors.response.use(
       return API(originalRequest);
     }
 
-    if (error.response?.status === 401 && !originalRequest?._retry) {
+    const url = String(originalRequest?.url || "");
+    if (
+      error.response?.status === 401 &&
+      !originalRequest?._retry &&
+      !url.includes("/token/refresh") &&
+      !url.includes("/logout")
+    ) {
       originalRequest._retry = true;
 
-      REFRESH_TOKEN = localStorage.getItem("refresh_token");
-      if (!REFRESH_TOKEN) {
-        localStorage.clear();
-        window.location.href = "/login";
-        return Promise.reject(error);
-      }
-
       try {
-        const res = await axios.post(`${backendUrl}/api/token/refresh/`, {
-          refresh: REFRESH_TOKEN,
-        });
-
-        ACCESS_TOKEN = res.data.access;
-        localStorage.setItem("access_token", ACCESS_TOKEN as string);
-
-        originalRequest.headers.Authorization = `Bearer ${ACCESS_TOKEN}`;
+        await (API.post as any)("token/refresh/", {}, { _retry: true });
         return API(originalRequest);
       } catch (err) {
         localStorage.clear();
@@ -101,18 +74,18 @@ export const getTreatments = () => API.get("treatments/");
 export const getOverview = () => API.get("overview_customer/"); // client overview
 
 // ------------------
-// Set tokens after login
+// Login/logout helpers. Tokens travel only in httpOnly cookies set by the
+// API; the access/refresh arguments are accepted for compatibility with
+// existing login pages and intentionally not persisted in JS storage.
 // ------------------
 export function setTokens(access: string | null, refresh: string | null) {
-  ACCESS_TOKEN = access || null;
-  REFRESH_TOKEN = refresh || null;
-  if (access) localStorage.setItem("access_token", access);
-  if (refresh) localStorage.setItem("refresh_token", refresh);
+  void access;
+  void refresh;
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("refresh_token");
 }
 
 export function clearTokens() {
-  ACCESS_TOKEN = null;
-  REFRESH_TOKEN = null;
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
 }

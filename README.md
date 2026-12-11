@@ -67,7 +67,7 @@ npx prisma migrate deploy   # applies the schema to Neon
 npm run dev                 # http://localhost:3000
 ```
 
-Scripts: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run start`.
+Scripts: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm run test:smoke`, `npm run start`.
 
 ## Deployment (Vercel only — Render removed)
 
@@ -79,9 +79,41 @@ Target project: **veterinarymanagementsystem** (https://veterinarymanagementsyst
    - `DIRECT_URL` — same Neon connection string
    - `AUTH_SECRET` — long random secret (`openssl rand -hex 48`)
    - `NEXT_PUBLIC_BACKEND_URL` — leave empty (same-origin API)
-3. Deploy (push to `main`, or `vercel deploy --prod`).
+3. Deploy (push to `main` once the GitHub repo is connected, or `vercel deploy --prod`).
+   The Vercel build command runs `prisma migrate deploy` before `npm run build`, so new migrations apply automatically on deploy.
 
 `vercel.json` pins API functions to `iad1` (beside Neon `us-east-1`).
+
+## Testing
+
+Browser/API smoke tests live in `tests/` (`patient_process_test.mjs`,
+`visit_process_test.mjs`, `auth_smoke.mjs`, `cleanup.mjs`). They create
+`smoketest_*` users in the database pointed to by `.env` — use a Neon
+branch/test database, not production, for local runs:
+
+```bash
+npm run build
+PASSWORD_RESET_RETURN_TOKEN=true npm run start -- -p 3100   # terminal 1
+npm run test:smoke                                          # terminal 2
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs typecheck + lint + build on
+every push/PR. The e2e job additionally runs the smoke suite when the repo
+variables/secrets `ENABLE_E2E=true`, `DATABASE_URL`, and `AUTH_SECRET` are set.
+
+## Auth & passwords
+
+- Sessions use httpOnly cookies (`access_token` 60m / `refresh_token` 1d);
+  refresh tokens rotate on every use, are stored hashed server-side, and are
+  revoked on logout, password change, and reuse detection.
+- Doctor accounts can only be created by an administrator
+  (`POST /api/doctor/register/` requires a superuser token).
+- Forgot password: `POST /api/password/reset-request/` creates a single-use
+  30-minute token (generic response, no account enumeration). The raw token is
+  returned only to an authenticated admin session or when
+  `PASSWORD_RESET_RETURN_TOKEN=true` — email delivery is not configured, so in
+  production an admin generates the token for the user. Logged-in users can
+  change password at `/change-password` and edit their profile at `/profile`.
 
 ## Notes on fixes vs. the Django version
 
