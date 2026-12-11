@@ -8,8 +8,11 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Patients() {
+  const router = useRouter();
+  const pathname = usePathname();
   const fileRef = useRef<any>(null);
   const latestPhotoTokenRef = useRef(0);
   const [patients, setPatients] = useState<any[]>([]);
@@ -38,12 +41,92 @@ export default function Patients() {
   const isDoctor = role === "doctor";
   const isAdmin = role === "admin";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/patients" : "/patients";
+  const physicallyPath = `${basePath}/physically`;
+  const step = pathname?.includes("/physically") ? 2 : 1;
+  const isProcess = Boolean(pathname?.startsWith("/patients") || pathname?.startsWith("/admin/patients"));
+  const effectiveShowForm = isProcess ? true : showRegisterForm;
+
+  const DRAFT_KEY = "patientProcessDraft";
+  const FLASH_KEY = "patientProcessFlash";
+
+  function persistDraft(nextForm = form, nextEditingId = editingId, nextPhotoDataUrl = photoDataUrl, nextPhotoPreviewUrl = photoPreviewUrl) {
+    try {
+      const rest = { ...nextForm };
+      delete (rest as any).photo;
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ form: rest, editingId: nextEditingId, photoDataUrl: nextPhotoDataUrl, photoPreviewUrl: nextPhotoPreviewUrl })
+      );
+    } catch (_err) {}
+  }
+
+  function clearDraft() {
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch (_err) {}
+  }
+
+  function loadDraft() {
+    let draft: any = null;
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (raw) draft = JSON.parse(raw);
+    } catch (_err) {}
+    if (draft?.form) {
+      const rest = { ...draft.form };
+      delete rest.photo;
+      setForm((s) => ({ ...s, ...rest }));
+      if (draft.editingId) setEditingId(draft.editingId);
+      if (draft.photoDataUrl) setPhotoDataUrl(draft.photoDataUrl);
+      if (draft.photoPreviewUrl || draft.photoDataUrl) setPhotoPreviewUrl(draft.photoPreviewUrl || draft.photoDataUrl);
+    }
+    try {
+      const flash = sessionStorage.getItem(FLASH_KEY);
+      if (flash) {
+        setStatus(flash);
+        sessionStorage.removeItem(FLASH_KEY);
+      }
+    } catch (_err) {}
+    if (step === 2 && !(draft?.form?.name && draft?.form?.species)) {
+      router.replace(basePath);
+    }
+  }
+
+  function validateStep1(f = form) {
+    if (!f.name) return "Name is required";
+    if (!f.species) return "Species is required";
+    return "";
+  }
+
+  function goToPhysically(e) {
+    e.preventDefault();
+    const err = validateStep1();
+    if (err) {
+      setStatus(err);
+      return;
+    }
+    setStatus("");
+    persistDraft(form, editingId, photoDataUrl, photoPreviewUrl);
+    router.push(physicallyPath);
+  }
+
+  function goBack() {
+    persistDraft(form, editingId, photoDataUrl, photoPreviewUrl);
+    router.push(basePath);
+  }
 
   useEffect(() => {
     initPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function initPage() {
+    // Restore the process draft immediately so Back/Continue can never
+    // persist the still-empty default form while the client is loading;
+    // loadCurrentClient merges the client id in afterwards.
+    loadDraft();
     const client = await loadCurrentClient();
     await loadPatients(client);
   }
@@ -264,6 +347,7 @@ export default function Patients() {
   }
 
   function clearForm() {
+    clearDraft();
     setEditingId(null);
     setForm({
       name: "",
@@ -283,18 +367,29 @@ export default function Patients() {
 
   function startEdit(p) {
     setShowRegisterForm(true);
-    setEditingId(p.id);
-    setForm({
+    const rawGender = String(p.gender || "").trim();
+    const gender = /^female$/i.test(rawGender) ? "Female" : /^male$/i.test(rawGender) ? "Male" : rawGender;
+    const nextForm = {
       name: p.name || "",
       species: p.species || "",
       breed: p.breed || "",
-      gender: p.gender || "",
+      gender,
       color: p.color || "",
       date_of_birth: p.date_of_birth || "",
       weight_kg: p.weight_kg || "",
       client: String(p.client?.id ?? p.client ?? ""),
       photo: null,
-    });
+    };
+    const existingPhoto =
+      p.photo_data && String(p.photo_data).startsWith("data:image/")
+        ? p.photo_data
+        : getCachedPhotoForPatient(p) || "";
+    setEditingId(p.id);
+    setForm(nextForm);
+    setPhotoDataUrl(existingPhoto);
+    setPhotoPreviewUrl(existingPhoto);
+    persistDraft(nextForm, p.id, existingPhoto, existingPhoto);
+    if (step !== 1) router.push(basePath);
   }
 
   async function handleDelete(id) {
@@ -343,6 +438,7 @@ export default function Patients() {
         response = await API.post("/patients/", fd, { headers: { "Content-Type": "multipart/form-data" } });
         setStatus("Patient added");
       }
+      const msg = editingId ? "Patient updated" : "Patient added";
       if (photoDataUrl) {
         const saved = response?.data || {};
         const keys = [
@@ -352,8 +448,17 @@ export default function Patients() {
         ].filter(Boolean);
         cachePhotoForKeys(keys, photoDataUrl);
       }
+      clearDraft();
+      try {
+        sessionStorage.setItem(FLASH_KEY, msg);
+      } catch (_err) {}
       clearForm();
-      await loadPatients();
+      if (isProcess) {
+        router.push(basePath);
+      } else {
+        setStatus(msg);
+        await loadPatients();
+      }
     } catch (err) {
       console.error(err);
       const apiDetail =
@@ -407,8 +512,10 @@ export default function Patients() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      {showRegisterForm && (
-      <form onSubmit={handleSubmit}>
+      {effectiveShowForm && (
+      <form onSubmit={step === 2 ? handleSubmit : goToPhysically}>
+        {step === 1 ? (
+        <>
         <label htmlFor="patient-name">Name</label>
         <input
           id="patient-name"
@@ -438,16 +545,6 @@ export default function Patients() {
           placeholder="Breed"
           autoComplete="off"
         />
-        <label htmlFor="patient-gender">Gender</label>
-        <input
-          id="patient-gender"
-          name="gender"
-          value={form.gender}
-          onChange={handleChange}
-          placeholder="Gender"
-          autoComplete="off"
-          required
-        />
         <label htmlFor="patient-color">Color</label>
         <input
           id="patient-color"
@@ -457,6 +554,40 @@ export default function Patients() {
           placeholder="Color"
           autoComplete="off"
         />
+        <label htmlFor="patient-photo">Patient Photo</label>
+        <input
+          id="patient-photo"
+          ref={fileRef}
+          type="file"
+          name="photo"
+          accept="image/*"
+          onChange={handleChange}
+          autoComplete="off"
+        />
+        {photoPreviewUrl ? (
+          <img className="patient-photo" src={photoPreviewUrl} alt="Selected patient" />
+        ) : null}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="submit">Continue</button>
+          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        </div>
+        </>
+        ) : null}
+
+        {step === 2 ? (
+        <>
+        <label htmlFor="patient-gender">Gender</label>
+        <select
+          id="patient-gender"
+          name="gender"
+          value={form.gender}
+          onChange={handleChange}
+          required
+        >
+          <option value="">Select gender</option>
+          <option>Male</option>
+          <option>Female</option>
+        </select>
         <label htmlFor="patient-dob">Date of Birth</label>
         <input
           id="patient-dob"
@@ -508,26 +639,19 @@ export default function Patients() {
           readOnly
         />
         )}
-        <label htmlFor="patient-photo">Patient Photo</label>
-        <input
-          id="patient-photo"
-          ref={fileRef}
-          type="file"
-          name="photo"
-          accept="image/*"
-          onChange={handleChange}
-          autoComplete="off"
-        />
-        {photoPreviewUrl ? (
-          <img className="patient-photo" src={photoPreviewUrl} alt="Selected patient" />
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" onClick={goBack}>Back</button>
+          <button type="submit" disabled={loadingClient || (isAdmin ? !form.client : !currentClient)}>
+            {editingId ? "Update Patient" : "Add Patient"}
+          </button>
+          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        </div>
+        </>
         ) : null}
-        <button type="submit" disabled={loadingClient || (isAdmin ? !form.client : !currentClient)}>
-          {editingId ? "Update Patient" : "Add Patient"}
-        </button>
-        {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
       </form>
       )}
       <p className="status-msg">{status}</p>
+      {step === 1 ? (
       <section
         style={{
           background: "rgba(255,255,255,.72)",
@@ -550,6 +674,7 @@ export default function Patients() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Patients 🐾</h2>
+{!isProcess ? (
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}
@@ -568,6 +693,7 @@ export default function Patients() {
           >
             {showRegisterForm ? "Hide form" : "+ Register Patient"}
           </button>
+          ) : null}
         </div>
         {patients.length === 0 ? (
           <p style={{ margin: 0, color: "#555" }}>No patients yet.</p>
@@ -588,6 +714,7 @@ export default function Patients() {
         ))}
       </div>
       </section>
+      ) : null}
       </div>
       </main>
       </div>
