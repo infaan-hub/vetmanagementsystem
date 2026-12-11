@@ -30,23 +30,31 @@ async function call(method, path, { token, body, form } = {}) {
 }
 
 async function ensureStaffUser(username, email, fullName) {
-  const prisma = new PrismaClient();
-  try {
-    const password = await bcrypt.hash("TestPass123!", 10);
-    const user = await prisma.user.upsert({
-      where: { username },
-      create: { username, email, password, fullName, isStaff: true, isActive: true },
-      update: { password, isStaff: true, isActive: true },
-    });
-    await prisma.doctorProfile.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, specialization: "Test" },
-      update: {},
-    });
-    return user;
-  } finally {
-    await prisma.$disconnect();
+  let lastErr;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const prisma = new PrismaClient();
+    try {
+      const password = await bcrypt.hash("TestPass123!", 10);
+      const user = await prisma.user.upsert({
+        where: { username },
+        create: { username, email, password, fullName, isStaff: true, isActive: true },
+        update: { password, isStaff: true, isActive: true },
+      });
+      await prisma.doctorProfile.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, specialization: "Test" },
+        update: {},
+      });
+      return user;
+    } catch (e) {
+      lastErr = e;
+      console.log(`ensureStaffUser attempt ${attempt} failed (DB unreachable?), retrying...`);
+      await new Promise((r) => setTimeout(r, 3000 * attempt));
+    } finally {
+      await prisma.$disconnect().catch(() => {});
+    }
   }
+  throw lastErr;
 }
 
 for (let i = 0; i < 40; i++) { try { const r = await fetch(BASE + "/doctor/visits/"); if (r.status === 200) break; } catch {} await new Promise(r => setTimeout(r, 2000)); }
@@ -129,7 +137,7 @@ await page.select('select[name="priority"]', "Urgent").catch(() => {});
 await setDateTime('input[name="visit_date"]', "2026-12-11T09:00");
 await setDateTime('input[name="started_at"]', "2026-12-11T09:00");
 await setDateTime('input[name="ended_at"]', "2026-12-11T10:00");
-await page.waitForFunction(() => location.pathname.includes("/doctor/visit/allocation"), { timeout: 60000 });
+await page.waitForFunction(() => location.pathname.includes("/doctor/visit/allocation") && !!document.querySelector('input[name="room"]'), { timeout: 60000 });
 await page.type('input[name="room"]', "Room 9");
 await page.type('input[name="location"]', "Ward A");
 await page.select('select[name="discharge_outcome"]', "Completed");
@@ -140,8 +148,8 @@ await page.type('input[name="receipt_amount"]', "250");
 await clickBtn("Save Visit");
 await page.waitForFunction(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Visit added")), { timeout: 60000 }).catch(() => {});
 check("checkout: visit saved from allocation", (await page.evaluate(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Visit added")))), page.url());
-const receiptsRes = await call("GET", "/api/receipts/?search=250", { token: doc });
-check("checkout: receipt created (250, Paid/Pending)", receiptsRes.status === 200 && (receiptsRes.data || []).some(r => String(r.amount).startsWith("250")), JSON.stringify(receiptsRes.data).slice(0, 300));
+const receiptsRes = await call("GET", "/api/receipts/?limit=200", { token: doc });
+check("checkout: receipt created (250, Paid/Pending)", receiptsRes.status === 200 && (receiptsRes.data || []).some(r => String(r.amount).startsWith("250") && r.status === "Pending"), JSON.stringify(receiptsRes.data).slice(0, 300));
 const notifsCust = await call("GET", "/api/notifications/", { token: cust });
 check("notification: follow-up scheduled delivered to customer", (notifsCust.data || []).some(n => n.type === "follow_up_scheduled"), JSON.stringify(notifsCust.data).slice(0, 300));
 check("notification: visit completed delivered to customer", (notifsCust.data || []).some(n => n.type === "visit_update"), JSON.stringify(notifsCust.data).slice(0, 300));

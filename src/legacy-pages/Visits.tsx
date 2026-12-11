@@ -342,7 +342,11 @@ export default function Visits() {
       }
       if ((form as any).receipt_amount) {
         try {
-          const pat = patients.find((x) => String(x.id) === String(form.patient));
+          let pat = patients.find((x) => String(x.id) === String(form.patient));
+          if (!pat) {
+            const detail = await API.get(`/patients/${form.patient}/`);
+            pat = detail.data;
+          }
           const clientId = pat?.client?.id ?? pat?.client;
           if (!clientId) throw new Error("Patient customer not found");
           await API.post("/receipts/", {
