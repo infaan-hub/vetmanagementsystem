@@ -111,8 +111,8 @@ export default function Customers() {
   return (
     <div className="layout">
       <style>{`
-        .layout{display:flex;gap:20px;padding:24px;min-height:100vh;background:url("/assets/bg.jpg") center/cover}
-        .sidebar{display:flex;flex-direction:column;width:260px;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:20px}
+        .layout{display:flex;gap:20px;padding:20px;min-height:100vh;background:url("/assets/bg.jpg") center/cover}
+        .sidebar{box-sizing:border-box;display:flex;flex-direction:column;width:260px;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:20px;position:sticky;top:20px;height:calc(100dvh - 40px);overflow-y:auto}
         .nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-decoration:none;color:#111;font-weight:700;margin-bottom:8px}
         .nav a.active,.nav a:hover{background:#000;color:#fff}
         .main{flex:1;min-width:0}

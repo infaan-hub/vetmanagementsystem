@@ -252,10 +252,10 @@ export default function AdminDashboard() {
   return (
     <div className={`layout admin-dashboard${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <style>{`
-        .admin-dashboard{display:flex;align-items:flex-start;gap:20px;min-height:100vh;padding:24px;font-family:"Segoe UI",Tahoma,Verdana,sans-serif;color:#111}
+        .admin-dashboard{display:flex;align-items:flex-start;gap:20px;min-height:100vh;padding:20px;font-family:"Segoe UI",Tahoma,Verdana,sans-serif;color:#111}
         .admin-dashboard *{box-sizing:border-box}
         .admin-dashboard a:focus-visible,.admin-dashboard button:focus-visible{outline:3px solid #0b5cff;outline-offset:2px}
-        .admin-dashboard .sidebar{width:260px;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:24px;height:calc(100vh - 48px);overflow-y:auto;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:20px;padding:24px 18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+        .admin-dashboard .sidebar{width:260px;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:20px;height:calc(100dvh - 40px);overflow-y:auto;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:20px;padding:24px 18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
         .admin-dashboard.sidebar-collapsed .sidebar{display:none}
         .admin-dashboard .sidebar h2{text-align:center;margin:0 0 18px;font-size:18px}
         .admin-dashboard .nav{display:flex;flex-direction:column;gap:6px;margin-top:8px}

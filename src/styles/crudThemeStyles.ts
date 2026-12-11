@@ -18,6 +18,7 @@ export const crudThemeStyles = `
   gap:20px;
 }
 .crud-sidebar{
+  box-sizing:border-box;
   width:260px;
   flex-shrink:0;
   background:rgba(255,255,255,.72);
@@ -25,10 +26,11 @@ export const crudThemeStyles = `
   border-radius:18px;
   padding:18px 14px;
   box-shadow:0 18px 40px rgba(0,0,0,.18);
-  height:fit-content;
+  height:calc(100dvh - 40px);
+  display:flex;
+  flex-direction:column;
   position:sticky;
   top:20px;
-  max-height:calc(100vh - 40px);
   overflow-y:auto;
 }
 .crud-sidebar h2{
@@ -45,6 +47,7 @@ export const crudThemeStyles = `
   border-radius:12px;
   margin-bottom:8px;
 }
+.crud-nav{overflow-y:auto;min-height:0}
 .crud-nav a:hover,.crud-nav a.active{
   background:rgba(0,0,0,.88);
   color:#fff;

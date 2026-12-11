@@ -8,6 +8,8 @@ import SidebarBrand from "@/components/SidebarBrand";
 export default function Home() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [role, setRole] = useState<string | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
   const [audience, setAudience] = useState<"all" | "doctor" | "customer">("all");
   const [showTop, setShowTop] = useState(false);
 
@@ -15,6 +17,8 @@ export default function Home() {
   // (login buttons) hydrates cleanly, then swap to dashboard/logout.
   useEffect(() => {
     setRole(localStorage.getItem("role"));
+    setProfileName(localStorage.getItem("username") || "");
+    setProfileEmail(localStorage.getItem("email") || "");
   }, []);
 
   // Close the sidebar drawer on Escape / outside click.
@@ -186,10 +190,15 @@ export default function Home() {
             { label: "Customer Dashboard", href: "/customer-dashboard" },
             { label: "Logout", href: "/logout?role=customer" },
           ]
-        : [
-            { label: "Customer Login", href: "/login" },
-            { label: "Doctor Login", href: "/doctor/login" },
-          ];
+        : role === "admin"
+          ? [
+              { label: "Admin Dashboard", href: "/admin/dashboard" },
+              { label: "Logout", href: "/logout?role=admin" },
+            ]
+          : [
+              { label: "Customer Login", href: "/login" },
+              { label: "Doctor Login", href: "/doctor/login" },
+            ];
 
   const heroActions =
     role === "doctor"
@@ -207,9 +216,11 @@ export default function Home() {
         <SidebarBrand />
         <nav className="home-side-nav" aria-label="Home">
           <Link href="/home" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Home</Link>
-          {authActions.map((a) => (
-            <Link key={a.label} href={a.href} className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>{a.label}</Link>
-          ))}
+          {authActions
+            .filter((a) => a.label !== "Logout")
+            .map((a) => (
+              <Link key={a.label} href={a.href} className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>{a.label}</Link>
+            ))}
           {!role && (
             <>
               <Link href="/register" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Create Customer Account</Link>
@@ -219,6 +230,18 @@ export default function Home() {
           <a href="#features" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Features</a>
           <Link href="/home/contact" className="home-btn side-nav-link" onClick={() => setMobileNavOpen(false)}>Contact Us</Link>
         </nav>
+        {role ? (
+          <div className="sidebar-profile">
+            <p className="sidebar-profile-name">{profileName || role}</p>
+            <p className="sidebar-profile-email">{profileEmail || "-"}</p>
+            <a
+              className="logout-btn"
+              href={role === "doctor" ? "/logout?role=doctor" : role === "admin" ? "/logout?role=admin" : "/logout?role=customer"}
+            >
+              Logout
+            </a>
+          </div>
+        ) : null}
       </aside>
       <div className="home-content">
       <header className="home-topbar">
@@ -645,6 +668,7 @@ export default function Home() {
           margin-top: 8px;
         }
         .side-nav-link { text-align: center; }
+        .home-sidebar .sidebar-profile { margin-top: auto; }
         .home-actions { margin-left: auto; }
         .sr-only {
           position: absolute;

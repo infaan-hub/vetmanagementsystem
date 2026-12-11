@@ -131,6 +131,11 @@ body{
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
         </nav>
+        <div className="sidebar-profile">
+          <p className="sidebar-profile-name">{username}</p>
+          <p className="sidebar-profile-email">{email}</p>
+          <a className="logout-btn" href="/logout?role=customer">Logout</a>
+        </div>
       </aside>
 
       <main className="main">

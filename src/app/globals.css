@@ -30,6 +30,7 @@ body {
   --z-topbar: 1000;
   --z-drawer: 9998;
   --z-toggle: 10000;
+  --app-offset: 20px;
 }
 
 /* One visible keyboard-focus ring everywhere */
@@ -396,7 +397,7 @@ button {
 .layout {
   display: flex;
   height: 100vh;
-  padding: 24px;
+  padding: var(--app-offset);
   gap: 20px;
 }
 .sidebar {
@@ -407,7 +408,10 @@ button {
   border-radius: 20px;
   padding: 24px 18px;
   position: sticky;
-  top: 24px;
+  top: var(--app-offset);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--app-offset) - var(--app-offset));
 }
 .sidebar h2 {
   text-align: center;
@@ -554,6 +558,46 @@ button {
 .section-tab.active {
   background: var(--primary);
   color: #fff;
+}
+
+/* Sidebar structure: nav scrolls, profile/logout pinned to the bottom */
+.sidebar .nav,
+.crud-sidebar .crud-nav {
+  overflow-y: auto;
+  min-height: 0;
+}
+.sidebar-profile {
+  margin-top: auto;
+  flex-shrink: 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(17, 17, 17, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sidebar-profile-name {
+  font-weight: 700;
+  margin: 0;
+}
+.sidebar-profile-email {
+  font-size: 13px;
+  color: #444;
+  margin: 0;
+  word-break: break-word;
+}
+.sidebar-profile .logout-btn {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.88);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  width: auto;
 }
 
 /* Print: content only — no photo background, navigation, or buttons */

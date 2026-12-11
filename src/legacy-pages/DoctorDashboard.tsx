@@ -463,7 +463,7 @@ export default function DoctorDashboard() {
           display:flex;
           align-items:flex-start;
           min-height:100vh;
-          padding:24px;
+          padding:20px;
           gap:20px;
           font-family:"Segoe UI",Tahoma,Verdana,sans-serif;
           color:#111;
@@ -481,8 +481,8 @@ export default function DoctorDashboard() {
           display:flex;
           flex-direction:column;
           position:sticky;
-          top:24px;
-          height:calc(100vh - 48px);
+          top:20px;
+          height:calc(100dvh - 40px);
           overflow-y:auto;
           background:var(--glass-bg);
           backdrop-filter:blur(14px);
@@ -491,7 +491,7 @@ export default function DoctorDashboard() {
           box-shadow:var(--glass-shadow);
         }
         .doctor-dashboard .sidebar h2{text-align:center;margin:0 0 18px;font-size:18px}
-        .doctor-dashboard .nav{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+        .doctor-dashboard .nav{display:flex;flex-direction:column;gap:6px;margin-top:8px;overflow-y:auto;min-height:0}
         .doctor-dashboard .nav a{
           display:flex;
           align-items:center;

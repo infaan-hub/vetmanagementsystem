@@ -181,7 +181,12 @@ export default function Appointments() {
           box-shadow:0 18px 40px rgba(0,0,0,.18);
           border-radius:18px;
           padding:20px 16px;
-          height:fit-content;
+          display:flex;
+          flex-direction:column;
+          position:sticky;
+          top:20px;
+          height:calc(100dvh - 40px);
+          overflow-y:auto;
         }
         .sidebar h2{margin:0 0 14px;text-align:center;font-size:20px}
         .nav a{

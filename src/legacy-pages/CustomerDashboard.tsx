@@ -235,7 +235,7 @@ body{
   background-position:center;
   color:#111;
 }
-.layout{display:flex;height:100vh;padding:24px;gap:20px}
+.layout{display:flex;height:100vh;padding:20px;gap:20px}
 .sidebar{
   width:260px;
   background:var(--glass-bg);
@@ -243,6 +243,12 @@ body{
   box-shadow:var(--glass-shadow);
   border-radius:20px;
   padding:24px 18px;
+  display:flex;
+  flex-direction:column;
+  position:sticky;
+  top:20px;
+  height:calc(100dvh - 40px);
+  overflow-y:auto;
 }
 .sidebar h2{text-align:center;margin-bottom:22px}
 .nav a{
@@ -387,6 +393,11 @@ body{
           <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
         </nav>
+        <div className="sidebar-profile">
+          <p className="sidebar-profile-name">{profile.full_name || profile.username}</p>
+          <p className="sidebar-profile-email">{profile.email || "-"}</p>
+          <button type="button" className="logout-btn" onClick={() => logout("customer")}>Logout</button>
+        </div>
       </aside>
 
       <main className="main">

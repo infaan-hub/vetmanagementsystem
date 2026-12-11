@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
@@ -31,8 +31,26 @@ export default function AdminSidebar({
 }) {
   const navClass = variant === "crud-sidebar" ? "crud-nav" : "nav";
 
-  function handleLogout() {
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+
+  useEffect(() => {
+    setProfileName(localStorage.getItem("username") || "");
+    setProfileEmail(localStorage.getItem("email") || "");
+  }, []);
+
+  async function handleLogout(e: React.MouseEvent) {
+    e.preventDefault();
+    try {
+      await fetch("/api/logout/", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: localStorage.getItem("refresh_token") || undefined }),
+      });
+    } catch (_err) {}
     localStorage.clear();
+    window.location.href = "/admin/login";
   }
 
   return (
@@ -54,6 +72,8 @@ export default function AdminSidebar({
       </nav>
 
       <div className="sidebar-profile">
+        <p className="sidebar-profile-name">{profileName || "Admin"}</p>
+        <p className="sidebar-profile-email">{profileEmail || "-"}</p>
         <a className="logout-btn" href="/admin/login" onClick={handleLogout}>
           Logout
         </a>
