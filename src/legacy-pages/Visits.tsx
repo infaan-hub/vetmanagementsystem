@@ -13,15 +13,25 @@ export default function Visits() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
-  const [vets, setVets] = useState<any[]>([]);
+  const [appointments, setAppointments] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
   const [form, setForm] = useState({
     patient: "",
-    veterinarian: "",
+    visit_type: "Consultation",
+    reason_for_visit: "",
+    priority: "Normal",
+    appointment: "",
     visit_date: "",
-    visit_status: "Checked-in",
+    started_at: "",
+    ended_at: "",
+    visit_source: "",
+    room: "",
     location_status: "",
-    age_months: "",
+    discharge_outcome: "",
+    discharge_instructions: "",
+    next_appointment: "",
+    consent_given: false,
+    consent_at: "",
     notes: "",
   });
   const [editingId, setEditingId] = useState<any>(null);
@@ -29,7 +39,7 @@ export default function Visits() {
 
   useEffect(() => {
     loadPatients();
-    loadVets();
+    loadAppointments();
     loadVisits();
   }, []);
 
@@ -48,19 +58,13 @@ export default function Visits() {
     }
   }
 
-  async function loadVets() {
-    const endpoints = ["/users/", "/auth/users/", "/doctors/"];
-    for (const ep of endpoints) {
-      try {
-        const res = await API.get(ep);
-        const list = toList(res.data);
-        if (list.length) {
-          setVets(list);
-          return;
-        }
-      } catch (_err) {}
+  async function loadAppointments() {
+    try {
+      const res = await API.get("/appointments/");
+      setAppointments(toList(res.data));
+    } catch (err) {
+      console.error(err);
     }
-    setVets([]);
   }
 
   async function loadVisits() {
@@ -77,11 +81,21 @@ export default function Visits() {
     setEditingId(null);
     setForm({
       patient: "",
-      veterinarian: "",
+      visit_type: "Consultation",
+      reason_for_visit: "",
+      priority: "Normal",
+      appointment: "",
       visit_date: "",
-      visit_status: "Checked-in",
+      started_at: "",
+      ended_at: "",
+      visit_source: "",
+      room: "",
       location_status: "",
-      age_months: "",
+      discharge_outcome: "",
+      discharge_instructions: "",
+      next_appointment: "",
+      consent_given: false,
+      consent_at: "",
       notes: "",
     });
   }
@@ -96,11 +110,21 @@ export default function Visits() {
     setEditingId(v.id);
     setForm({
       patient: String(v.patient?.id ?? v.patient ?? ""),
-      veterinarian: String(v.veterinarian?.id ?? v.veterinarian ?? ""),
+      visit_type: v.visit_type || "Consultation",
+      reason_for_visit: v.reason_for_visit || "",
+      priority: v.priority || "Normal",
+      appointment: String(v.appointment?.id ?? v.appointment ?? ""),
       visit_date: v.visit_date ? String(v.visit_date).slice(0, 16) : "",
-      visit_status: v.visit_status || "Checked-in",
+      started_at: v.started_at ? String(v.started_at).slice(0, 16) : "",
+      ended_at: v.ended_at ? String(v.ended_at).slice(0, 16) : "",
+      visit_source: v.visit_source || "",
+      room: v.room || "",
       location_status: v.location_status || "",
-      age_months: v.age_months ?? "",
+      discharge_outcome: v.discharge_outcome || "",
+      discharge_instructions: v.discharge_instructions || "",
+      next_appointment: String(v.next_appointment?.id ?? v.next_appointment ?? ""),
+      consent_given: !!v.consent_given,
+      consent_at: v.consent_at ? String(v.consent_at).slice(0, 16) : "",
       notes: v.notes || v.reason || "",
     });
     setStatus("Editing visit");
@@ -128,11 +152,21 @@ export default function Visits() {
 
     const payload = {
       patient: form.patient,
+      visit_type: form.visit_type,
+      reason_for_visit: form.reason_for_visit || null,
+      priority: form.priority,
+      appointment: form.appointment || null,
       visit_date: form.visit_date,
-      veterinarian: form.veterinarian || null,
-      visit_status: form.visit_status,
+      started_at: form.started_at || null,
+      ended_at: form.ended_at || null,
+      visit_source: form.visit_source || null,
+      room: form.room || null,
       location_status: form.location_status || "",
-      age_months: form.age_months || null,
+      discharge_outcome: form.discharge_outcome || null,
+      discharge_instructions: form.discharge_instructions || null,
+      next_appointment: form.next_appointment || null,
+      consent_given: form.consent_given,
+      consent_at: form.consent_at || null,
       notes: form.notes || "",
     };
 
@@ -193,23 +227,81 @@ export default function Visits() {
             <option key={p.id} value={p.id}>{p.name || p.id}</option>
           ))}
         </select>
-        <label>Veterinarian</label>
-        <select name="veterinarian" value={form.veterinarian} onChange={handleChange}>
-          <option value="">No vet</option>
-          {vets.map((v) => (
-            <option key={v.id ?? v.username} value={v.id ?? v.username}>
-              {v.full_name || v.username || v.id}
+        <label>Visit Type</label>
+        <select name="visit_type" value={form.visit_type} onChange={handleChange}>
+          <option>Consultation</option>
+          <option>Vaccination</option>
+          <option>Surgery</option>
+          <option>Dental</option>
+          <option>Check-up</option>
+          <option>Emergency</option>
+          <option>Follow-up</option>
+        </select>
+        <label>Reason for Visit</label>
+        <textarea name="reason_for_visit" value={form.reason_for_visit} onChange={handleChange} placeholder="Chief complaint / purpose" />
+        <label>Priority</label>
+        <select name="priority" value={form.priority} onChange={handleChange}>
+          <option>Normal</option>
+          <option>Urgent</option>
+          <option>Emergency</option>
+        </select>
+        <label>Linked Appointment</label>
+        <select name="appointment" value={form.appointment} onChange={handleChange}>
+          <option value="">No linked appointment</option>
+          {appointments.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.patient_name || `Patient ${a.patient}`} — {a.date || ""}
             </option>
           ))}
         </select>
         <label>Visit Date and Time</label>
         <input type="datetime-local" name="visit_date" value={form.visit_date} onChange={handleChange} required />
-        <label>Visit Status</label>
-        <input name="visit_status" value={form.visit_status} onChange={handleChange} />
+        <label>Started At</label>
+        <input type="datetime-local" name="started_at" value={form.started_at} onChange={handleChange} />
+        <label>Ended At</label>
+        <input type="datetime-local" name="ended_at" value={form.ended_at} onChange={handleChange} />
+        <label>Visit Source</label>
+        <select name="visit_source" value={form.visit_source} onChange={handleChange}>
+          <option value="">Select source (optional)</option>
+          <option>Walk-in</option>
+          <option>Appointment</option>
+          <option>Emergency</option>
+          <option>Referral</option>
+          <option>Telehealth</option>
+        </select>
+        <label>Room</label>
+        <input name="room" value={form.room} onChange={handleChange} placeholder="Exam 1, Surgery, ICU…" />
         <label>Location Status</label>
         <input name="location_status" value={form.location_status} onChange={handleChange} />
-        <label>Age (Months)</label>
-        <input type="number" name="age_months" value={form.age_months} onChange={handleChange} />
+        <label>Discharge Outcome</label>
+        <select name="discharge_outcome" value={form.discharge_outcome} onChange={handleChange}>
+          <option value="">Not discharged</option>
+          <option>Completed</option>
+          <option>Admitted</option>
+          <option>Referred</option>
+          <option>Deceased</option>
+        </select>
+        <label>Discharge Instructions</label>
+        <textarea name="discharge_instructions" value={form.discharge_instructions} onChange={handleChange} placeholder="Owner instructions" />
+        <label>Next Appointment</label>
+        <select name="next_appointment" value={form.next_appointment} onChange={handleChange}>
+          <option value="">None</option>
+          {appointments.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.patient_name || `Patient ${a.patient}`} — {a.date || ""}
+            </option>
+          ))}
+        </select>
+        <label>Consent Given</label>
+        <input
+          type="checkbox"
+          name="consent_given"
+          checked={form.consent_given}
+          onChange={(e) => setForm((s) => ({ ...s, consent_given: e.target.checked }))}
+          style={{ width: "auto" }}
+        />
+        <label>Consent At</label>
+        <input type="datetime-local" name="consent_at" value={form.consent_at} onChange={handleChange} />
         <label>Notes</label>
         <textarea name="notes" value={form.notes} onChange={handleChange} />
         <button type="submit">{editingId ? "Update Visit" : "Add Visit"}</button>
@@ -266,7 +358,9 @@ export default function Visits() {
           <div key={v.id} className="crud-record-card">
             <strong>{v.patient_name || `Patient ${v.patient}`}</strong>
             <div>{v.visit_date}</div>
-            <div>{v.visit_status}</div>
+            <div>{v.visit_type || "Consultation"} · {v.priority || "Normal"}</div>
+            {v.reason_for_visit ? <div>{v.reason_for_visit}</div> : null}
+            {v.discharge_outcome ? <div>Outcome: {v.discharge_outcome}</div> : null}
             <div>
               <button type="button" className="action-btn" onClick={() => startEdit(v)}>Edit</button>
               <button type="button" className="action-btn" onClick={() => handleDelete(v.id)}>Delete</button>

@@ -13,27 +13,27 @@ datasource db {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  username     String    @unique @db.VarChar(150)
-  email        String    @unique @db.VarChar(254)
-  password     String    @db.VarChar(256)
-  fullName     String    @default("") @map("full_name") @db.VarChar(150)
-  firstName    String    @default("") @map("first_name") @db.VarChar(150)
-  lastName     String    @default("") @map("last_name") @db.VarChar(150)
-  phone        String?   @db.VarChar(20)
-  address      String?   @db.Text
-  clientId     String?   @unique @map("client_id") @db.VarChar(10)
-  isStaff      Boolean   @default(false) @map("is_staff")
-  isSuperuser  Boolean   @default(false) @map("is_superuser")
-  isActive     Boolean   @default(true) @map("is_active")
-  lastLogin    DateTime? @map("last_login") @db.Timestamptz(6)
-  dateJoined   DateTime  @default(now()) @map("date_joined") @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id          Int       @id @default(autoincrement())
+  username    String    @unique @db.VarChar(150)
+  email       String    @unique @db.VarChar(254)
+  password    String    @db.VarChar(256)
+  fullName    String    @default("") @map("full_name") @db.VarChar(150)
+  firstName   String    @default("") @map("first_name") @db.VarChar(150)
+  lastName    String    @default("") @map("last_name") @db.VarChar(150)
+  phone       String?   @db.VarChar(20)
+  address     String?   @db.Text
+  clientId    String?   @unique @map("client_id") @db.VarChar(10)
+  isStaff     Boolean   @default(false) @map("is_staff")
+  isSuperuser Boolean   @default(false) @map("is_superuser")
+  isActive    Boolean   @default(true) @map("is_active")
+  lastLogin   DateTime? @map("last_login") @db.Timestamptz(6)
+  dateJoined  DateTime  @default(now()) @map("date_joined") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   doctorProfile DoctorProfile?
   clients       Client[]
-  visits        Visit[] // as veterinarian
+  updatedVisits Visit[]        @relation("VisitUpdatedBy")
 
   @@map("users")
 }
@@ -56,10 +56,10 @@ model Client {
   fullName String @map("full_name") @db.VarChar(255)
   phone    String @default("") @db.VarChar(20)
 
-  user          User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  patients      Patient[]
-  appointments  Appointment[]
-  receipts      Receipt[]
+  user           User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patients       Patient[]
+  appointments   Appointment[]
+  receipts       Receipt[]
   communications ClientCommunicationNote[]
 
   @@index([userId])
@@ -67,27 +67,27 @@ model Client {
 }
 
 model Patient {
-  id          Int      @id @default(autoincrement())
-  patientId   String   @unique @map("patient_id") @db.VarChar(20)
-  clientId    Int      @map("client_id")
-  name        String   @db.VarChar(100)
-  species     String   @db.VarChar(50)
-  breed       String?  @db.VarChar(100)
-  gender      String   @db.VarChar(20)
-  color       String?  @db.VarChar(50)
+  id          Int       @id @default(autoincrement())
+  patientId   String    @unique @map("patient_id") @db.VarChar(20)
+  clientId    Int       @map("client_id")
+  name        String    @db.VarChar(100)
+  species     String    @db.VarChar(50)
+  breed       String?   @db.VarChar(100)
+  gender      String    @db.VarChar(20)
+  color       String?   @db.VarChar(50)
   dateOfBirth DateTime? @map("date_of_birth") @db.Date
-  weightKg    Decimal? @map("weight_kg") @db.Decimal(6, 2)
-  photo       String?  @db.VarChar(255)
-  photoData   String?  @map("photo_data") @db.Text
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  weightKg    Decimal?  @map("weight_kg") @db.Decimal(6, 2)
+  photo       String?   @db.VarChar(255)
+  photoData   String?   @map("photo_data") @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  allergies   AllergyAlert[]
-  visits      Visit[]
-  documents   Document[]
+  client       Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  allergies    AllergyAlert[]
+  visits       Visit[]
+  documents    Document[]
   appointments Appointment[]
-  vitals      VitalSign[]
+  vitals       VitalSign[]
 
   @@index([clientId])
   @@map("patients")
@@ -107,42 +107,58 @@ model AllergyAlert {
 }
 
 model Visit {
-  id            Int      @id @default(autoincrement())
-  patientId     Int      @map("patient_id")
-  veterinarianId Int?     @map("veterinarian_id")
-  visitDate     DateTime @map("visit_date") @db.Timestamptz(6)
-  // Checked-in | Ready for discharge | Discharged
-  visitStatus   String   @default("Checked-in") @map("visit_status") @db.VarChar(50)
-  locationStatus String? @map("location_status") @db.VarChar(100)
-  ageMonths     Int?     @map("age_months")
-  notes         String?  @db.Text
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                    Int       @id @default(autoincrement())
+  visitRef              String?   @unique @map("visit_ref") @db.VarChar(20)
+  patientId             Int       @map("patient_id")
+  appointmentId         Int?      @unique @map("appointment_id")
+  nextAppointmentId     Int?      @unique @map("next_appointment_id")
+  updatedById           Int?      @map("updated_by_id")
+  visitType             String    @default("Consultation") @map("visit_type") @db.VarChar(50)
+  reasonForVisit        String?   @map("reason_for_visit") @db.Text
+  priority              String    @default("Normal") @map("priority") @db.VarChar(20)
+  visitSource           String?   @map("visit_source") @db.VarChar(50)
+  room                  String?   @map("room") @db.VarChar(50)
+  visitDate             DateTime  @map("visit_date") @db.Timestamptz(6)
+  startedAt             DateTime? @map("started_at") @db.Timestamptz(6)
+  endedAt               DateTime? @map("ended_at") @db.Timestamptz(6)
+  locationStatus        String?   @map("location_status") @db.VarChar(100)
+  dischargeOutcome      String?   @map("discharge_outcome") @db.VarChar(50)
+  dischargeInstructions String?   @map("discharge_instructions") @db.Text
+  consentGiven          Boolean   @default(false) @map("consent_given")
+  consentAt             DateTime? @map("consent_at") @db.Timestamptz(6)
+  notes                 String?   @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  veterinarian User?         @relation(fields: [veterinarianId], references: [id], onDelete: SetNull)
-  vitals       VitalSign[]
-  medicalNotes ClientNote[]
-  medications  Medication[]
-  treatments   TreatmentPlan[]
+  patient         Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment     Appointment?    @relation("VisitAppointment", fields: [appointmentId], references: [id], onDelete: SetNull)
+  nextAppointment Appointment?    @relation("VisitNextAppointment", fields: [nextAppointmentId], references: [id], onDelete: SetNull)
+  updatedBy       User?           @relation("VisitUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  vitals          VitalSign[]
+  medicalNotes    ClientNote[]
+  medications     Medication[]
+  treatments      TreatmentPlan[]
 
   @@index([patientId])
-  @@index([veterinarianId])
+  @@index([visitDate])
+  @@index([visitType])
+  @@index([priority])
   @@map("visits")
 }
 
 model VitalSign {
-  id           Int       @id @default(autoincrement())
-  visitId      Int?      @map("visit_id")
+  id          Int      @id @default(autoincrement())
+  visitId     Int?     @map("visit_id")
   // Patient-only vitals (no visit selected in the UI) are kept via this FK.
-  patientId    Int?      @map("patient_id")
-  weightLbs    Decimal?  @map("weight_lbs") @db.Decimal(6, 2)
-  weightOz     Decimal?  @map("weight_oz") @db.Decimal(6, 2)
-  weightKg     Decimal?  @map("weight_kg") @db.Decimal(6, 2)
-  temperature  Decimal?  @db.Decimal(4, 1)
-  respiration  Int?
-  heartRate    Int?      @map("heart_rate")
-  notes        String?   @db.Text
-  recordedAt   DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  patientId   Int?     @map("patient_id")
+  weightLbs   Decimal? @map("weight_lbs") @db.Decimal(6, 2)
+  weightOz    Decimal? @map("weight_oz") @db.Decimal(6, 2)
+  weightKg    Decimal? @map("weight_kg") @db.Decimal(6, 2)
+  temperature Decimal? @db.Decimal(4, 1)
+  respiration Int?
+  heartRate   Int?     @map("heart_rate")
+  notes       String?  @db.Text
+  recordedAt  DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
 
   visit   Visit?   @relation(fields: [visitId], references: [id], onDelete: Cascade)
   patient Patient? @relation(fields: [patientId], references: [id], onDelete: Cascade)
@@ -153,11 +169,11 @@ model VitalSign {
 }
 
 model ClientCommunicationNote {
-  id       Int      @id @default(autoincrement())
-  clientId Int      @map("client_id")
-  message  String   @db.Text
-  date     DateTime @default(now()) @db.Timestamptz(6)
-  savedById Int?    @map("saved_by_id")
+  id        Int      @id @default(autoincrement())
+  clientId  Int      @map("client_id")
+  message   String   @db.Text
+  date      DateTime @default(now()) @db.Timestamptz(6)
+  savedById Int?     @map("saved_by_id")
 
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
@@ -211,11 +227,11 @@ model Document {
 }
 
 model TreatmentPlan {
-  id                  Int       @id @default(autoincrement())
-  visitId             Int       @map("visit_id")
-  diagnosis           String    @db.Text
-  treatmentDescription String   @map("treatment_description") @db.Text
-  followUpDate        DateTime? @map("follow_up_date") @db.Date
+  id                   Int       @id @default(autoincrement())
+  visitId              Int       @map("visit_id")
+  diagnosis            String    @db.Text
+  treatmentDescription String    @map("treatment_description") @db.Text
+  followUpDate         DateTime? @map("follow_up_date") @db.Date
 
   visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
 
@@ -231,8 +247,10 @@ model Appointment {
   reason    String?  @db.Text
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  client     Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  visits     Visit[] @relation("VisitAppointment")
+  nextVisits Visit[] @relation("VisitNextAppointment")
 
   @@index([patientId])
   @@index([clientId])

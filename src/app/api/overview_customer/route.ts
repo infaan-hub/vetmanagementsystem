@@ -15,7 +15,7 @@ export async function GET(req: Request) {
       : [];
     const patientIds = patients.map((p) => p.id);
     const allergies = await prisma.allergyAlert.findMany({ where: { patientId: { in: patientIds } }, include: { patient: true } });
-    const visits = await prisma.visit.findMany({ where: { patientId: { in: patientIds } }, include: { patient: true, veterinarian: true } });
+    const visits = await prisma.visit.findMany({ where: { patientId: { in: patientIds } }, include: { patient: true } });
     const medications = await prisma.medication.findMany({ where: { visit: { patientId: { in: patientIds } } }, include: { visit: { include: { patient: true } } } });
     return json({
       patients: patients.map(serializers.patients),

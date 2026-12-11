@@ -87,7 +87,7 @@ function sectionLine(sectionKey, row) {
     return `Severity: ${row.severity_level || "-"} | ${row.description || row.notes || "-"}`;
   }
   if (sectionKey === "visits") {
-    return `Date: ${row.visit_date || "-"} | Status: ${row.visit_status || "-"} | Notes: ${row.notes || row.reason || "-"}`;
+    return `Date: ${row.visit_date || "-"} | Type: ${row.visit_type || "-"} | Priority: ${row.priority || "-"} | Notes: ${row.notes || row.reason || "-"}`;
   }
   if (sectionKey === "vitals") {
     return `Recorded: ${row.recorded_at || "-"} | Temp: ${row.temperature ?? "-"} | HR: ${row.heart_rate ?? "-"} | RR: ${row.respiratory_rate ?? "-"} | Weight: ${row.weight_kg ?? row.weight_lbs ?? "-"}`;
@@ -354,7 +354,7 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
     ]],
     ["visits", "Visits", [
       { label: "Date", key: "date", w: 120 },
-      { label: "Status", key: "status", w: 120 },
+      { label: "Type", key: "type", w: 140 },
       { label: "Notes", key: "notes", w: 260 },
     ]],
     ["vitals", "Vitals", [
@@ -421,7 +421,7 @@ export async function generatePatientReportPdf({ patient, client, sections }) {
       if (key === "visits") {
         return {
           date: row.visit_date || "-",
-          status: row.visit_status || "-",
+          type: row.visit_type || "-",
           notes: row.notes || row.reason || "-",
         };
       }

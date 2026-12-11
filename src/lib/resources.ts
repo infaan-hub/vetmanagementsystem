@@ -137,15 +137,28 @@ export const serializers: Record<string, (row: any) => any> = {
 
   visits: (r) => ({
     id: r.id,
+    visit_ref: r.visitRef ?? null,
     patient: r.patientId,
     patient_name: r.patient?.name ?? "",
-    veterinarian: r.veterinarianId ?? null,
+    appointment: r.appointmentId ?? null,
+    next_appointment: r.nextAppointmentId ?? null,
+    updated_by: r.updatedById ?? null,
+    visit_type: r.visitType,
+    reason_for_visit: r.reasonForVisit ?? null,
+    priority: r.priority,
+    visit_source: r.visitSource ?? null,
+    room: r.room ?? null,
     visit_date: iso(r.visitDate),
-    visit_status: r.visitStatus,
+    started_at: iso(r.startedAt),
+    ended_at: iso(r.endedAt),
     location_status: r.locationStatus ?? null,
-    age_months: r.ageMonths ?? null,
+    discharge_outcome: r.dischargeOutcome ?? null,
+    discharge_instructions: r.dischargeInstructions ?? null,
+    consent_given: r.consentGiven,
+    consent_at: iso(r.consentAt),
     notes: r.notes ?? null,
     created_at: iso(r.createdAt),
+    updated_at: iso(r.updatedAt),
   }),
 
   vitals: (r) => {
@@ -230,10 +243,7 @@ export const serializers: Record<string, (row: any) => any> = {
     treatment_description: r.treatmentDescription,
     date: isoDate(r.followUpDate) ?? "",
     follow_up_date: isoDate(r.followUpDate),
-    veterinarian:
-      r.visit?.veterinarian
-        ? r.visit.veterinarian.fullName || r.visit.veterinarian.username || String(r.visit.veterinarian.id)
-        : "-",
+    veterinarian: "",
     created_at: isoDate(r.followUpDate) ?? "",
   }),
 };
@@ -255,12 +265,12 @@ interface ResourceConfig {
 }
 
 function visitInclude() {
-  return { patient: true, veterinarian: true };
+  return { patient: true };
 }
 // For resources hanging off a Visit (notes/medications/treatments), the
-// patient/veterinarian are reached through the visit relation.
+// patient is reached through the visit relation.
 function visitChildInclude() {
-  return { visit: { include: { patient: true, veterinarian: true } } };
+  return { visit: { include: { patient: true } } };
 }
 function patientInclude() {
   return { patient: true };
@@ -410,8 +420,8 @@ const resources: Record<string, ResourceConfig> = {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
     },
-    createData: async (_u, _c, body) => visitFields(body),
-    updateData: async (_row, _u, _c, body) => visitFields(body, true),
+    createData: async (user, _c, body) => visitFields(body, user.id),
+    updateData: async (row, user, _c, body) => visitFields(body, user.id, row.id),
   },
 
   vitals: {
@@ -570,24 +580,85 @@ async function patientFields(body: ParsedBody, clientId: number, isCreate: boole
   return data;
 }
 
-async function visitFields(body: ParsedBody, isUpdate = false): Promise<any> {
+const VISIT_TYPES = ["Consultation", "Vaccination", "Surgery", "Dental", "Check-up", "Emergency", "Follow-up"];
+const VISIT_PRIORITIES = ["Normal", "Urgent", "Emergency"];
+const VISIT_SOURCES = ["Walk-in", "Appointment", "Emergency", "Referral", "Telehealth"];
+const DISCHARGE_OUTCOMES = ["Completed", "Admitted", "Referred", "Deceased"];
+
+async function visitFields(body: ParsedBody, userId?: number, existingId?: number): Promise<any> {
   const f = body.fields;
+  const isUpdate = existingId !== undefined;
   const data: any = {};
+  if (userId) data.updatedById = userId;
   if (!isUpdate || body.has("patient")) data.patientId = (await requirePatient(f.patient)).id;
-  if (body.has("veterinarian")) {
-    const vetId = toIntOrNull(f.veterinarian);
-    if (vetId !== null) {
-      const vet = await prisma.user.findUnique({ where: { id: vetId } });
-      if (!vet) fail(400, "Veterinarian not found");
+
+  if (!isUpdate) {
+    let visitRef = str(f.visit_ref) || "";
+    if (visitRef) {
+      if (await prisma.visit.findUnique({ where: { visitRef } })) fail(400, "Visit reference already exists");
+    } else {
+      const year = new Date().getFullYear();
+      for (let tries = 0; tries < 5 && !visitRef; tries++) {
+        const candidate = `V-${year}-${Math.floor(Math.random() * 900000 + 100000)}`;
+        if (!(await prisma.visit.findUnique({ where: { visitRef: candidate } }))) visitRef = candidate;
+      }
+      if (!visitRef) fail(400, "Could not generate visit reference");
     }
-    data.veterinarianId = vetId;
+    data.visitRef = visitRef;
+  } else if (body.has("visit_ref")) {
+    const ref = str(f.visit_ref);
+    if (ref) {
+      const clash = await prisma.visit.findUnique({ where: { visitRef: ref } });
+      if (clash && clash.id !== existingId) fail(400, "Visit reference already exists");
+      data.visitRef = ref;
+    }
   }
+
   const visitDate = toDateOrNull(f.visit_date);
   if (visitDate) data.visitDate = visitDate;
   else if (!isUpdate) fail(400, "Visit date is required");
-  if (body.has("visit_status")) data.visitStatus = str(f.visit_status) || "Checked-in";
+
+  if (body.has("visit_type")) {
+    const v = str(f.visit_type);
+    if (v && !VISIT_TYPES.includes(v)) fail(400, "Invalid visit type");
+    if (v) data.visitType = v;
+  }
+  if (body.has("reason_for_visit")) data.reasonForVisit = strOrNull(f.reason_for_visit);
+  if (body.has("priority")) {
+    const v = str(f.priority);
+    if (v && !VISIT_PRIORITIES.includes(v)) fail(400, "Invalid priority");
+    if (v) data.priority = v;
+  }
+  if (body.has("appointment")) {
+    const aid = toIntOrNull(f.appointment);
+    if (aid !== null && !(await prisma.appointment.findUnique({ where: { id: aid } }))) fail(400, "Appointment not found");
+    data.appointmentId = aid;
+  }
+  if (body.has("next_appointment")) {
+    const aid = toIntOrNull(f.next_appointment);
+    if (aid !== null && !(await prisma.appointment.findUnique({ where: { id: aid } }))) fail(400, "Next appointment not found");
+    data.nextAppointmentId = aid;
+  }
+  if (body.has("started_at")) data.startedAt = toDateOrNull(f.started_at);
+  if (body.has("ended_at")) data.endedAt = toDateOrNull(f.ended_at);
+  if (body.has("visit_source")) {
+    const v = str(f.visit_source);
+    if (v && !VISIT_SOURCES.includes(v)) fail(400, "Invalid visit source");
+    data.visitSource = strOrNull(f.visit_source);
+  }
+  if (body.has("room")) data.room = strOrNull(f.room);
   if (body.has("location_status")) data.locationStatus = strOrNull(f.location_status);
-  if (body.has("age_months")) data.ageMonths = toIntOrNull(f.age_months);
+  if (body.has("discharge_outcome")) {
+    const v = str(f.discharge_outcome);
+    if (v && !DISCHARGE_OUTCOMES.includes(v)) fail(400, "Invalid discharge outcome");
+    data.dischargeOutcome = strOrNull(f.discharge_outcome);
+  }
+  if (body.has("discharge_instructions")) data.dischargeInstructions = strOrNull(f.discharge_instructions);
+  if (body.has("consent_given")) {
+    const v = f.consent_given;
+    data.consentGiven = v === true || v === "true" || v === "1" || v === 1;
+  }
+  if (body.has("consent_at")) data.consentAt = toDateOrNull(f.consent_at);
   if (body.has("notes")) data.notes = strOrNull(f.notes);
   return data;
 }

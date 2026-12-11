@@ -198,7 +198,8 @@ export async function GET(req: Request) {
           patient: v.patientId,
           patient_name: v.patient?.name ?? "",
           visit_date: iso(v.visitDate),
-          visit_status: v.visitStatus,
+          visit_type: v.visitType,
+          priority: v.priority,
         })),
         follow_ups: followUps.map((t) => ({
           id: t.id,

@@ -17,7 +17,8 @@ type RecentVisit = {
   id: number;
   patient_name: string;
   visit_date: string | null;
-  visit_status: string;
+  visit_type: string;
+  priority: string;
 };
 
 type FollowUp = {
@@ -923,7 +924,7 @@ export default function DoctorDashboard() {
                         <strong>{v.patient_name || "Patient"}</strong>
                         <span className="muted">{formatDateTime(v.visit_date)}</span>
                       </div>
-                      <span className="chip">{v.visit_status}</span>
+                      <span className="chip">{v.visit_type}</span>
                     </li>
                   ))}
                 </ul>

@@ -14,7 +14,8 @@ export default function VisitCard({ visit }) {
     }}>
       <h3>{visit.patient_name}</h3>
       <p>Date: {new Date(visit.visit_date).toLocaleDateString()}</p>
-      <p>Status: {visit.visit_status}</p>
+      <p>Type: {visit.visit_type} · Priority: {visit.priority}</p>
+      {visit.discharge_outcome ? <p>Outcome: {visit.discharge_outcome}</p> : null}
       <p>Notes: {visit.notes}</p>
     </div>
   );
