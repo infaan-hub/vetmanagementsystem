@@ -144,19 +144,15 @@ export const serializers: Record<string, (row: any) => any> = {
     next_appointment: r.nextAppointmentId ?? null,
     updated_by: r.updatedById ?? null,
     visit_type: r.visitType,
-    reason_for_visit: r.reasonForVisit ?? null,
     priority: r.priority,
     visit_source: r.visitSource ?? null,
     room: r.room ?? null,
     visit_date: iso(r.visitDate),
     started_at: iso(r.startedAt),
     ended_at: iso(r.endedAt),
-    location_status: r.locationStatus ?? null,
+    location: r.location ?? null,
     discharge_outcome: r.dischargeOutcome ?? null,
     discharge_instructions: r.dischargeInstructions ?? null,
-    consent_given: r.consentGiven,
-    consent_at: iso(r.consentAt),
-    notes: r.notes ?? null,
     created_at: iso(r.createdAt),
     updated_at: iso(r.updatedAt),
   }),
@@ -589,6 +585,7 @@ async function visitFields(body: ParsedBody, userId?: number, existingId?: numbe
   const f = body.fields;
   const isUpdate = existingId !== undefined;
   const data: any = {};
+  const existing = isUpdate ? await prisma.visit.findUnique({ where: { id: existingId } }) : null;
   if (userId) data.updatedById = userId;
   if (!isUpdate || body.has("patient")) data.patientId = (await requirePatient(f.patient)).id;
 
@@ -623,21 +620,10 @@ async function visitFields(body: ParsedBody, userId?: number, existingId?: numbe
     if (v && !VISIT_TYPES.includes(v)) fail(400, "Invalid visit type");
     if (v) data.visitType = v;
   }
-  if (body.has("reason_for_visit")) data.reasonForVisit = strOrNull(f.reason_for_visit);
   if (body.has("priority")) {
     const v = str(f.priority);
     if (v && !VISIT_PRIORITIES.includes(v)) fail(400, "Invalid priority");
     if (v) data.priority = v;
-  }
-  if (body.has("appointment")) {
-    const aid = toIntOrNull(f.appointment);
-    if (aid !== null && !(await prisma.appointment.findUnique({ where: { id: aid } }))) fail(400, "Appointment not found");
-    data.appointmentId = aid;
-  }
-  if (body.has("next_appointment")) {
-    const aid = toIntOrNull(f.next_appointment);
-    if (aid !== null && !(await prisma.appointment.findUnique({ where: { id: aid } }))) fail(400, "Next appointment not found");
-    data.nextAppointmentId = aid;
   }
   if (body.has("started_at")) data.startedAt = toDateOrNull(f.started_at);
   if (body.has("ended_at")) data.endedAt = toDateOrNull(f.ended_at);
@@ -647,19 +633,63 @@ async function visitFields(body: ParsedBody, userId?: number, existingId?: numbe
     data.visitSource = strOrNull(f.visit_source);
   }
   if (body.has("room")) data.room = strOrNull(f.room);
-  if (body.has("location_status")) data.locationStatus = strOrNull(f.location_status);
+  if (body.has("location")) data.location = strOrNull(f.location);
+  else if (body.has("location_status")) data.location = strOrNull(f.location_status);
   if (body.has("discharge_outcome")) {
     const v = str(f.discharge_outcome);
     if (v && !DISCHARGE_OUTCOMES.includes(v)) fail(400, "Invalid discharge outcome");
     data.dischargeOutcome = strOrNull(f.discharge_outcome);
   }
   if (body.has("discharge_instructions")) data.dischargeInstructions = strOrNull(f.discharge_instructions);
-  if (body.has("consent_given")) {
-    const v = f.consent_given;
-    data.consentGiven = v === true || v === "true" || v === "1" || v === 1;
+
+  // Linked appointment: required (and must belong to the patient) only when
+  // the visit source is Appointment; cleared for every other source.
+  const effectivePatientId: number | undefined = data.patientId ?? existing?.patientId;
+  const effectiveSource = body.has("visit_source") ? strOrNull(f.visit_source) : existing?.visitSource ?? null;
+  if (effectiveSource === "Appointment") {
+    const aid = body.has("appointment") ? toIntOrNull(f.appointment) : existing?.appointmentId ?? null;
+    if (!aid) fail(400, "Linked appointment is required when visit source is Appointment");
+    const appt = await prisma.appointment.findUnique({ where: { id: aid } });
+    if (!appt) fail(400, "Appointment not found");
+    if (effectivePatientId && appt.patientId !== effectivePatientId) {
+      fail(400, "Linked appointment must belong to selected patient");
+    }
+    data.appointmentId = aid;
+  } else if (!isUpdate || body.has("visit_source") || body.has("appointment")) {
+    data.appointmentId = null;
   }
-  if (body.has("consent_at")) data.consentAt = toDateOrNull(f.consent_at);
-  if (body.has("notes")) data.notes = strOrNull(f.notes);
+
+  // Discharge instructions / next appointment only apply to Admitted/Completed.
+  const effectiveOutcome = body.has("discharge_outcome")
+    ? strOrNull(f.discharge_outcome)
+    : existing?.dischargeOutcome ?? null;
+  if (effectiveOutcome === "Admitted" || effectiveOutcome === "Completed") {
+    if (body.has("next_appointment")) {
+      const aid = toIntOrNull(f.next_appointment);
+      if (aid !== null) {
+        const appt = await prisma.appointment.findUnique({ where: { id: aid } });
+        if (!appt) fail(400, "Next appointment not found");
+        if (effectivePatientId && appt.patientId !== effectivePatientId) {
+          fail(400, "Next appointment must belong to selected patient");
+        }
+        if (data.appointmentId && aid === data.appointmentId) {
+          fail(400, "Next appointment cannot be the same as the linked appointment");
+        }
+        data.nextAppointmentId = aid;
+      } else {
+        data.nextAppointmentId = null;
+      }
+    }
+  } else if (isUpdate || body.has("discharge_instructions") || body.has("next_appointment")) {
+    data.dischargeInstructions = null;
+    data.nextAppointmentId = null;
+  }
+
+  const effectiveStarted = body.has("started_at") ? data.startedAt : existing?.startedAt ?? null;
+  const effectiveEnded = body.has("ended_at") ? data.endedAt : existing?.endedAt ?? null;
+  if (effectiveStarted && effectiveEnded && effectiveEnded < effectiveStarted) {
+    fail(400, "Ended at must be after started at");
+  }
   return data;
 }
 

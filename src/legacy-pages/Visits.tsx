@@ -8,9 +8,18 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Visits() {
+  const router = useRouter();
+  const pathname = usePathname();
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const baseVisitsPath = isAdminRoute ? "/admin/visits" : "/doctor/visits";
+  const priorityPath = `${baseVisitsPath}/priority`;
+  const allocationPath = isAdminRoute ? "/admin/visit/allocation" : "/doctor/visit/allocation";
+  const step = pathname?.includes("/allocation") ? 3 : pathname?.includes("/priority") ? 2 : 1;
+  const isProcess = Boolean(pathname?.startsWith("/doctor/") || pathname?.startsWith("/admin/"));
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -18,29 +27,116 @@ export default function Visits() {
   const [form, setForm] = useState({
     patient: "",
     visit_type: "Consultation",
-    reason_for_visit: "",
-    priority: "Normal",
+    visit_source: "",
     appointment: "",
+    priority: "Normal",
     visit_date: "",
     started_at: "",
     ended_at: "",
-    visit_source: "",
     room: "",
-    location_status: "",
+    location: "",
     discharge_outcome: "",
     discharge_instructions: "",
     next_appointment: "",
-    consent_given: false,
-    consent_at: "",
-    notes: "",
   });
   const [editingId, setEditingId] = useState<any>(null);
   const [status, setStatus] = useState("");
+  const effectiveShowForm = isProcess ? true : showRegisterForm;
+
+  const DRAFT_KEY = "visitProcessDraft";
+  const FLASH_KEY = "visitProcessFlash";
+
+  function persistDraft(nextForm = form, nextEditingId = editingId) {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form: nextForm, editingId: nextEditingId }));
+    } catch (_err) {}
+  }
+
+  function clearDraft() {
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch (_err) {}
+  }
+
+  function validateStep1(f = form) {
+    if (!f.patient) return "Patient is required";
+    if (!f.visit_type) return "Visit type is required";
+    if (!f.visit_source) return "Visit source is required";
+    if (f.visit_source === "Appointment" && !f.appointment) return "Linked appointment is required";
+    return "";
+  }
+
+  function validateStep2(f = form) {
+    if (!f.priority) return "Priority is required";
+    if (!f.visit_date) return "Visit date and time is required";
+    if (!f.started_at) return "Started at is required";
+    if (f.ended_at && new Date(f.ended_at) < new Date(f.started_at)) return "Ended at must be after started at";
+    return "";
+  }
+
+  function goToPriority(e) {
+    e.preventDefault();
+    const err = validateStep1();
+    if (err) {
+      setStatus(err);
+      return;
+    }
+    setStatus("");
+    persistDraft(form, editingId);
+    router.push(priorityPath);
+  }
+
+  function goToAllocation(e) {
+    e.preventDefault();
+    const err1 = validateStep1();
+    if (err1) {
+      setStatus(err1);
+      router.push(baseVisitsPath);
+      return;
+    }
+    const err2 = validateStep2();
+    if (err2) {
+      setStatus(err2);
+      return;
+    }
+    setStatus("");
+    persistDraft(form, editingId);
+    router.push(allocationPath);
+  }
+
+  function goBack(path) {
+    persistDraft(form, editingId);
+    router.push(path);
+  }
 
   useEffect(() => {
     loadPatients();
     loadAppointments();
     loadVisits();
+
+    let draft: any = null;
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (raw) draft = JSON.parse(raw);
+    } catch (_err) {}
+    if (draft?.form) {
+      setForm((s) => ({ ...s, ...draft.form }));
+      if (draft.editingId) setEditingId(draft.editingId);
+    }
+    try {
+      const flash = sessionStorage.getItem(FLASH_KEY);
+      if (flash) {
+        setStatus(flash);
+        sessionStorage.removeItem(FLASH_KEY);
+      }
+    } catch (_err) {}
+
+    const f = draft?.form;
+    const step1Ok = !!(f?.patient && f?.visit_type && f?.visit_source && (f.visit_source !== "Appointment" || f.appointment));
+    const step2Ok = !!(step1Ok && f?.priority && f?.visit_date && f?.started_at);
+    if (step === 2 && !step1Ok) router.replace(baseVisitsPath);
+    else if (step === 3 && !step2Ok) router.replace(step1Ok ? priorityPath : baseVisitsPath);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -78,56 +174,62 @@ export default function Visits() {
   }
 
   function clearForm() {
+    clearDraft();
     setEditingId(null);
     setForm({
       patient: "",
       visit_type: "Consultation",
-      reason_for_visit: "",
-      priority: "Normal",
+      visit_source: "",
       appointment: "",
+      priority: "Normal",
       visit_date: "",
       started_at: "",
       ended_at: "",
-      visit_source: "",
       room: "",
-      location_status: "",
+      location: "",
       discharge_outcome: "",
       discharge_instructions: "",
       next_appointment: "",
-      consent_given: false,
-      consent_at: "",
-      notes: "",
     });
   }
 
   function handleChange(e) {
     const { name, value } = e.target;
-    setForm((s) => ({ ...s, [name]: value }));
+    setForm((s) => {
+      const next = { ...s, [name]: value };
+      if (name === "patient") {
+        next.appointment = "";
+        next.next_appointment = "";
+      }
+      if (name === "visit_source" && value !== "Appointment") {
+        next.appointment = "";
+      }
+      return next;
+    });
   }
 
   function startEdit(v) {
     setShowRegisterForm(true);
-    setEditingId(v.id);
-    setForm({
+    const nextForm = {
       patient: String(v.patient?.id ?? v.patient ?? ""),
       visit_type: v.visit_type || "Consultation",
-      reason_for_visit: v.reason_for_visit || "",
-      priority: v.priority || "Normal",
+      visit_source: v.visit_source || (v.appointment ? "Appointment" : ""),
       appointment: String(v.appointment?.id ?? v.appointment ?? ""),
+      priority: v.priority || "Normal",
       visit_date: v.visit_date ? String(v.visit_date).slice(0, 16) : "",
       started_at: v.started_at ? String(v.started_at).slice(0, 16) : "",
       ended_at: v.ended_at ? String(v.ended_at).slice(0, 16) : "",
-      visit_source: v.visit_source || "",
       room: v.room || "",
-      location_status: v.location_status || "",
+      location: v.location || v.location_status || "",
       discharge_outcome: v.discharge_outcome || "",
       discharge_instructions: v.discharge_instructions || "",
       next_appointment: String(v.next_appointment?.id ?? v.next_appointment ?? ""),
-      consent_given: !!v.consent_given,
-      consent_at: v.consent_at ? String(v.consent_at).slice(0, 16) : "",
-      notes: v.notes || v.reason || "",
-    });
+    };
+    setEditingId(v.id);
+    setForm(nextForm);
+    persistDraft(nextForm, v.id);
     setStatus("Editing visit");
+    if (step !== 1) router.push(baseVisitsPath);
   }
 
   async function handleDelete(id) {
@@ -145,46 +247,64 @@ export default function Visits() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.patient || !form.visit_date) {
-      setStatus("Patient and visit date are required");
+    const err1 = validateStep1();
+    if (err1) {
+      setStatus(err1);
+      if (step !== 1) router.push(baseVisitsPath);
+      return;
+    }
+    const err2 = validateStep2();
+    if (err2) {
+      setStatus(err2);
+      if (step !== 2) router.push(priorityPath);
       return;
     }
 
+    const showDischarge = form.discharge_outcome === "Admitted" || form.discharge_outcome === "Completed";
     const payload = {
       patient: form.patient,
       visit_type: form.visit_type,
-      reason_for_visit: form.reason_for_visit || null,
       priority: form.priority,
-      appointment: form.appointment || null,
+      appointment: form.visit_source === "Appointment" ? form.appointment || null : null,
       visit_date: form.visit_date,
       started_at: form.started_at || null,
       ended_at: form.ended_at || null,
       visit_source: form.visit_source || null,
       room: form.room || null,
-      location_status: form.location_status || "",
+      location: form.location || null,
       discharge_outcome: form.discharge_outcome || null,
-      discharge_instructions: form.discharge_instructions || null,
-      next_appointment: form.next_appointment || null,
-      consent_given: form.consent_given,
-      consent_at: form.consent_at || null,
-      notes: form.notes || "",
+      discharge_instructions: showDischarge ? form.discharge_instructions || null : null,
+      next_appointment: showDischarge ? form.next_appointment || null : null,
     };
 
     try {
+      const wasEditing = !!editingId;
       if (editingId) {
         await API.patch(`/visits/${editingId}/`, payload);
-        setStatus("Visit updated");
       } else {
         await API.post("/visits/", payload);
-        setStatus("Visit added");
       }
+      const msg = wasEditing ? "Visit updated" : "Visit added";
+      clearDraft();
+      try {
+        sessionStorage.setItem(FLASH_KEY, msg);
+      } catch (_err) {}
       clearForm();
-      await loadVisits();
+      if (isProcess) {
+        router.push(baseVisitsPath);
+      } else {
+        setStatus(msg);
+        await loadVisits();
+      }
     } catch (err) {
       console.error(err);
-      setStatus("Failed to save visit");
+      setStatus(err?.response?.data?.detail || "Failed to save visit");
     }
   }
+
+  const patientAppointments = appointments.filter(
+    (a) => String(a.patient?.id ?? a.patient ?? "") === String(form.patient || "")
+  );
 
   return (
     <div className="crud-page">
@@ -218,8 +338,13 @@ export default function Visits() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      {showRegisterForm && (
-      <form onSubmit={handleSubmit}>
+      {effectiveShowForm && (
+      <form onSubmit={step === 3 ? handleSubmit : step === 2 ? goToAllocation : goToPriority}>
+        <h2 style={{ margin: 0, fontSize: 20 }}>{step === 1 ? "Visit Details" : step === 2 ? "Priority & Schedule" : "Allocation & Discharge"}</h2>
+        <p className="status-msg" style={{ margin: 0 }} aria-live="polite">Step {step} of 3{editingId ? " · Editing visit" : ""}</p>
+
+        {step === 1 ? (
+        <>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
           <option value="">Select patient</option>
@@ -228,7 +353,7 @@ export default function Visits() {
           ))}
         </select>
         <label>Visit Type</label>
-        <select name="visit_type" value={form.visit_type} onChange={handleChange}>
+        <select name="visit_type" value={form.visit_type} onChange={handleChange} required>
           <option>Consultation</option>
           <option>Vaccination</option>
           <option>Surgery</option>
@@ -237,42 +362,63 @@ export default function Visits() {
           <option>Emergency</option>
           <option>Follow-up</option>
         </select>
-        <label>Reason for Visit</label>
-        <textarea name="reason_for_visit" value={form.reason_for_visit} onChange={handleChange} placeholder="Chief complaint / purpose" />
-        <label>Priority</label>
-        <select name="priority" value={form.priority} onChange={handleChange}>
-          <option>Normal</option>
-          <option>Urgent</option>
+        <label>Visit Source</label>
+        <select name="visit_source" value={form.visit_source} onChange={handleChange} required>
+          <option value="">Select visit source</option>
+          <option>Appointment</option>
+          <option>Walk-in</option>
+          <option>Referral</option>
           <option>Emergency</option>
+          <option>Telehealth</option>
         </select>
+        {form.visit_source === "Appointment" ? (
+        <>
         <label>Linked Appointment</label>
-        <select name="appointment" value={form.appointment} onChange={handleChange}>
-          <option value="">No linked appointment</option>
-          {appointments.map((a) => (
+        <select name="appointment" value={form.appointment} onChange={handleChange} required>
+          <option value="">Select linked appointment</option>
+          {patientAppointments.map((a) => (
             <option key={a.id} value={a.id}>
               {a.patient_name || `Patient ${a.patient}`} — {a.date || ""}
             </option>
           ))}
         </select>
+        {form.patient && patientAppointments.length === 0 ? <p className="status-msg" style={{ margin: 0 }}>No appointments found for this patient.</p> : null}
+        </>
+        ) : null}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="submit">Continue to Priority</button>
+          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        </div>
+        </>
+        ) : null}
+
+        {step === 2 ? (
+        <>
+        <label>Priority</label>
+        <select name="priority" value={form.priority} onChange={handleChange} required>
+          <option>Normal</option>
+          <option>Urgent</option>
+          <option>Emergency</option>
+        </select>
         <label>Visit Date and Time</label>
         <input type="datetime-local" name="visit_date" value={form.visit_date} onChange={handleChange} required />
         <label>Started At</label>
-        <input type="datetime-local" name="started_at" value={form.started_at} onChange={handleChange} />
+        <input type="datetime-local" name="started_at" value={form.started_at} onChange={handleChange} required />
         <label>Ended At</label>
         <input type="datetime-local" name="ended_at" value={form.ended_at} onChange={handleChange} />
-        <label>Visit Source</label>
-        <select name="visit_source" value={form.visit_source} onChange={handleChange}>
-          <option value="">Select source (optional)</option>
-          <option>Walk-in</option>
-          <option>Appointment</option>
-          <option>Emergency</option>
-          <option>Referral</option>
-          <option>Telehealth</option>
-        </select>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" onClick={() => goBack(baseVisitsPath)}>Back</button>
+          <button type="submit">Continue to Allocation</button>
+        </div>
+        </>
+        ) : null}
+
+        {step === 3 ? (
+        <>
         <label>Room</label>
         <input name="room" value={form.room} onChange={handleChange} placeholder="Exam 1, Surgery, ICU…" />
-        <label>Location Status</label>
-        <input name="location_status" value={form.location_status} onChange={handleChange} />
+        <label>Location</label>
+        <input name="location" value={form.location} onChange={handleChange} placeholder="Clinic, ward, theatre…" />
         <label>Discharge Outcome</label>
         <select name="discharge_outcome" value={form.discharge_outcome} onChange={handleChange}>
           <option value="">Not discharged</option>
@@ -281,34 +427,32 @@ export default function Visits() {
           <option>Referred</option>
           <option>Deceased</option>
         </select>
+        {form.discharge_outcome === "Admitted" || form.discharge_outcome === "Completed" ? (
+        <>
         <label>Discharge Instructions</label>
         <textarea name="discharge_instructions" value={form.discharge_instructions} onChange={handleChange} placeholder="Owner instructions" />
         <label>Next Appointment</label>
         <select name="next_appointment" value={form.next_appointment} onChange={handleChange}>
           <option value="">None</option>
-          {appointments.map((a) => (
+          {patientAppointments.map((a) => (
             <option key={a.id} value={a.id}>
               {a.patient_name || `Patient ${a.patient}`} — {a.date || ""}
             </option>
           ))}
         </select>
-        <label>Consent Given</label>
-        <input
-          type="checkbox"
-          name="consent_given"
-          checked={form.consent_given}
-          onChange={(e) => setForm((s) => ({ ...s, consent_given: e.target.checked }))}
-          style={{ width: "auto" }}
-        />
-        <label>Consent At</label>
-        <input type="datetime-local" name="consent_at" value={form.consent_at} onChange={handleChange} />
-        <label>Notes</label>
-        <textarea name="notes" value={form.notes} onChange={handleChange} />
-        <button type="submit">{editingId ? "Update Visit" : "Add Visit"}</button>
-        {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        </>
+        ) : null}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" onClick={() => goBack(priorityPath)}>Back</button>
+          <button type="submit">{editingId ? "Update Visit" : "Save Visit"}</button>
+          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        </div>
+        </>
+        ) : null}
       </form>
       )}
       <p className="status-msg">{status}</p>
+      {step === 1 ? (
       <section
         style={{
           background: "rgba(255,255,255,.72)",
@@ -331,6 +475,7 @@ export default function Visits() {
           }}
         >
           <h2 style={{ margin: 0, fontSize: 20 }}>Visits 🐾</h2>
+{!isProcess ? (
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}
@@ -349,6 +494,7 @@ export default function Visits() {
           >
             {showRegisterForm ? "Hide form" : "+ Register Visit"}
           </button>
+          ) : null}
         </div>
         {visits.length === 0 ? (
           <p style={{ margin: 0, color: "#555" }}>No visits yet.</p>
@@ -357,10 +503,12 @@ export default function Visits() {
         {visits.map((v) => (
           <div key={v.id} className="crud-record-card">
             <strong>{v.patient_name || `Patient ${v.patient}`}</strong>
-            <div>{v.visit_date}</div>
-            <div>{v.visit_type || "Consultation"} · {v.priority || "Normal"}</div>
-            {v.reason_for_visit ? <div>{v.reason_for_visit}</div> : null}
+            <div>{v.visit_date ? String(v.visit_date).replace("T", " ").slice(0, 16) : ""}</div>
+            <div>{v.visit_type || "Consultation"} · {v.priority || "Normal"}{v.visit_source ? ` · ${v.visit_source}` : ""}</div>
+            {v.started_at || v.ended_at ? (<div>Started: {v.started_at ? String(v.started_at).replace("T", " ").slice(0, 16) : "-"} · Ended: {v.ended_at ? String(v.ended_at).replace("T", " ").slice(0, 16) : "-"}</div>) : null}
+            {v.room || v.location ? (<div>{[v.room ? `Room: ${v.room}` : "", v.location ? `Location: ${v.location}` : ""].filter(Boolean).join(" · ")}</div>) : null}
             {v.discharge_outcome ? <div>Outcome: {v.discharge_outcome}</div> : null}
+            {v.next_appointment ? (<div>Next appointment: {appointments.find((a) => String(a.id) === String(v.next_appointment))?.date || v.next_appointment}</div>) : null}
             <div>
               <button type="button" className="action-btn" onClick={() => startEdit(v)}>Edit</button>
               <button type="button" className="action-btn" onClick={() => handleDelete(v.id)}>Delete</button>
@@ -369,6 +517,7 @@ export default function Visits() {
         ))}
       </div>
       </section>
+      ) : null}
       </div>
       </main>
       </div>

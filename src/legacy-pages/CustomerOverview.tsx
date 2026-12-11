@@ -263,7 +263,7 @@ body{
                   <tr>
                     <th>Date</th>
                     <th>Doctor</th>
-                    <th>Notes</th>
+                    <th>Discharge</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -272,7 +272,7 @@ body{
                       <tr key={visit.id ?? `visit-${idx}`}>
                         <td>{visit.visit_date ? new Date(visit.visit_date).toLocaleString() : "-"}</td>
                         <td>{visit.veterinarian_name || visit.veterinarian?.full_name || visit.veterinarian || "-"}</td>
-                        <td>{visit.notes || "-"}</td>
+                        <td>{visit.discharge_instructions || visit.discharge_outcome || "-"}</td>
                       </tr>
                     ))
                   ) : (

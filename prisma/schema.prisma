@@ -114,19 +114,15 @@ model Visit {
   nextAppointmentId     Int?      @unique @map("next_appointment_id")
   updatedById           Int?      @map("updated_by_id")
   visitType             String    @default("Consultation") @map("visit_type") @db.VarChar(50)
-  reasonForVisit        String?   @map("reason_for_visit") @db.Text
   priority              String    @default("Normal") @map("priority") @db.VarChar(20)
   visitSource           String?   @map("visit_source") @db.VarChar(50)
   room                  String?   @map("room") @db.VarChar(50)
   visitDate             DateTime  @map("visit_date") @db.Timestamptz(6)
   startedAt             DateTime? @map("started_at") @db.Timestamptz(6)
   endedAt               DateTime? @map("ended_at") @db.Timestamptz(6)
-  locationStatus        String?   @map("location_status") @db.VarChar(100)
+  location              String?   @map("location") @db.VarChar(100)
   dischargeOutcome      String?   @map("discharge_outcome") @db.VarChar(50)
   dischargeInstructions String?   @map("discharge_instructions") @db.Text
-  consentGiven          Boolean   @default(false) @map("consent_given")
-  consentAt             DateTime? @map("consent_at") @db.Timestamptz(6)
-  notes                 String?   @db.Text
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

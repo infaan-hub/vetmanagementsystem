@@ -16,7 +16,7 @@ export default function VisitCard({ visit }) {
       <p>Date: {new Date(visit.visit_date).toLocaleDateString()}</p>
       <p>Type: {visit.visit_type} · Priority: {visit.priority}</p>
       {visit.discharge_outcome ? <p>Outcome: {visit.discharge_outcome}</p> : null}
-      <p>Notes: {visit.notes}</p>
+      {visit.location ? <p>Location: {visit.location}</p> : null}
     </div>
   );
 }
