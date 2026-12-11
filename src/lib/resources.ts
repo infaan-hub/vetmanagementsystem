@@ -79,7 +79,14 @@ function visitPatientOwner(row: any): number | null {
 // the frontend-facing aliases those serializers added).
 // ---------------------------------------------------------------------------
 export const serializers: Record<string, (row: any) => any> = {
-  clients: (r) => ({ id: r.id, full_name: r.fullName, phone: r.phone, user: r.userId }),
+  clients: (r) => ({
+    id: r.id,
+    full_name: r.fullName,
+    phone: r.phone,
+    user: r.userId,
+    username: r.user?.username ?? "",
+    email: r.user?.email ?? "",
+  }),
 
   patients: (r) => ({
     id: r.id,
@@ -263,6 +270,7 @@ const resources: Record<string, ResourceConfig> = {
   clients: {
     mode: "clients",
     delegate: prisma.client,
+    include: { user: true },
     scopeWhere: (user) => (user.isStaff ? {} : { userId: user.id }),
     owns: (row, user) => user.isStaff || row.userId === user.id,
     createData: async (user, _c, body) => {

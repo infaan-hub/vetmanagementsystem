@@ -22,20 +22,92 @@ const NAV_ITEMS = [
   { label: "Receipts", icon: "receipts", href: "/doctor/receipts" },
 ];
 
+type Customer = {
+  id: number;
+  full_name: string;
+  phone: string;
+  username?: string;
+  email?: string;
+  user?: number;
+};
+
+type CustomerDetails = {
+  patients: number | null;
+  appointments: number | null;
+  receipts: number | null;
+  patientNames: string[];
+};
+
+function toList(data: any): any[] {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.results)) return data.results;
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
+}
+
+function belongsToCustomer(row: any, customerId: number): boolean {
+  const raw = row?.client?.id ?? row?.client ?? row?.clientId ?? row?.client_id;
+  return String(raw ?? "") === String(customerId);
+}
+
 export default function Clients() {
-  const [clients, setClients] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState<Customer | null>(null);
+  const [details, setDetails] = useState<CustomerDetails | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
       try {
         const res = await API.get("/clients/");
-        setClients(res.data);
+        setCustomers(toList(res.data));
       } catch (err) {
         console.error(err);
+        setStatus("Could not load customers");
+      } finally {
+        setLoading(false);
       }
     }
     fetchData();
   }, []);
+
+  async function handleView(customer: Customer) {
+    setSelected(customer);
+    setDetails(null);
+    setDetailsLoading(true);
+    try {
+      const [oneRes, patientsRes, appointmentsRes, receiptsRes] = await Promise.allSettled([
+        API.get(`/clients/${customer.id}/`),
+        API.get("/patients/"),
+        API.get("/appointments/"),
+        API.get("/receipts/"),
+      ]);
+      if (oneRes.status === "fulfilled" && oneRes.value.data) {
+        setSelected({ ...customer, ...oneRes.value.data });
+      }
+      const countOrNull = (
+        result: PromiseSettledResult<any>,
+        predicate: (row: any) => boolean
+      ): number | null => {
+        if (result.status !== "fulfilled") return null;
+        return toList(result.value.data).filter(predicate).length;
+      };
+      const patientRows =
+        patientsRes.status === "fulfilled"
+          ? toList(patientsRes.value.data).filter((p) => belongsToCustomer(p, customer.id))
+          : [];
+      setDetails({
+        patients: countOrNull(patientsRes, (p) => belongsToCustomer(p, customer.id)),
+        appointments: countOrNull(appointmentsRes, (a) => belongsToCustomer(a, customer.id)),
+        receipts: countOrNull(receiptsRes, (r) => belongsToCustomer(r, customer.id)),
+        patientNames: patientRows.map((p) => p.name || `Patient ${p.id}`),
+      });
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
 
   return (
     <div className="layout">
@@ -46,6 +118,12 @@ export default function Clients() {
         .nav a.active,.nav a:hover{background:#000;color:#fff}
         .main{flex:1;min-width:0}
         .card{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+        .customers-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+        .customer-card{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:16px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.1)}
+        .view-btn{width:auto;margin-top:10px;padding:7px 14px;border-radius:999px;background:#fff;border:1px solid rgba(0,0,0,.2);color:#111;font-weight:700;cursor:pointer}
+        .view-btn:hover{background:#111;color:#fff}
+        .details-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(0,0,0,.08);font-size:14px}
+        .details-row:first-of-type{border-top:none}
       `}</style>
 
       <aside className="sidebar">
@@ -71,17 +149,108 @@ export default function Clients() {
       </aside>
 
       <main className="main">
-        <div className="card">
-          <h1>Clients</h1>
-          <p className="page-desc">Keep client contacts and history organized and accessible.</p>
-          <ul>
-            {clients.map((c) => (
-              <li key={c.id}>
-                {c.full_name} ({c.username})
-              </li>
+        <p style={{ margin: "0 0 8px", fontWeight: 700 }}>{status}</p>
+
+        {selected && (
+          <section
+            className="card"
+            style={{ marginBottom: 14 }}
+            aria-label={`Customer details for ${selected.full_name || selected.username || "customer"}`}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                flexWrap: "wrap",
+                marginBottom: 8,
+              }}
+            >
+              <h2 style={{ margin: 0, fontSize: 20 }}>Customer Details</h2>
+              <button
+                type="button"
+                className="view-btn"
+                style={{ marginTop: 0 }}
+                onClick={() => {
+                  setSelected(null);
+                  setDetails(null);
+                }}
+              >
+                Close
+              </button>
+            </div>
+            {detailsLoading ? (
+              <p style={{ margin: 0, color: "#555" }}>Loading customer details…</p>
+            ) : (
+              <>
+                <div className="details-row">
+                  <span>Full name</span>
+                  <strong>{selected.full_name || "—"}</strong>
+                </div>
+                <div className="details-row">
+                  <span>Username</span>
+                  <strong>{selected.username || "—"}</strong>
+                </div>
+                <div className="details-row">
+                  <span>Email</span>
+                  <strong>{selected.email || "—"}</strong>
+                </div>
+                <div className="details-row">
+                  <span>Phone</span>
+                  <strong>{selected.phone || "—"}</strong>
+                </div>
+                <div className="details-row">
+                  <span>Patients</span>
+                  <strong>{details?.patients ?? "—"}</strong>
+                </div>
+                <div className="details-row">
+                  <span>Appointments</span>
+                  <strong>{details?.appointments ?? "—"}</strong>
+                </div>
+                <div className="details-row">
+                  <span>Receipts</span>
+                  <strong>{details?.receipts ?? "—"}</strong>
+                </div>
+                {details && details.patientNames.length > 0 ? (
+                  <div className="details-row">
+                    <span>Patient names</span>
+                    <strong style={{ textAlign: "right" }}>{details.patientNames.join(", ")}</strong>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </section>
+        )}
+
+        <section
+          className="card"
+          aria-label="All customers"
+        >
+          <h2 style={{ margin: "0 0 12px", fontSize: 20 }}>Customers 🐾</h2>
+          {loading ? (
+            <p style={{ margin: 0, color: "#555" }}>Loading customers…</p>
+          ) : customers.length === 0 ? (
+            <p style={{ margin: 0, color: "#555" }}>No customers yet.</p>
+          ) : null}
+          <div className="customers-grid">
+            {customers.map((c) => (
+              <div key={c.id} className="customer-card">
+                <strong>{c.full_name || c.username || `Customer ${c.id}`}</strong>
+                <div>{c.phone || "No phone recorded"}</div>
+                {c.email ? <div>{c.email}</div> : null}
+                <button
+                  type="button"
+                  className="view-btn"
+                  onClick={() => handleView(c)}
+                  aria-expanded={selected?.id === c.id}
+                >
+                  View
+                </button>
+              </div>
             ))}
-          </ul>
-        </div>
+          </div>
+        </section>
       </main>
     </div>
   );
