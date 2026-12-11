@@ -70,37 +70,31 @@ export default function Visits() {
     if (!f.priority) return "Priority is required";
     if (!f.visit_date) return "Visit date and time is required";
     if (!f.started_at) return "Started at is required";
-    if (f.ended_at && new Date(f.ended_at) < new Date(f.started_at)) return "Ended at must be after started at";
+    if (!f.ended_at) return "Ended at is required";
+    if (new Date(f.ended_at) < new Date(f.started_at)) return "Ended at must be after started at";
     return "";
   }
 
-  function goToPriority(e) {
-    e.preventDefault();
-    const err = validateStep1();
-    if (err) {
-      setStatus(err);
-      return;
-    }
+  // Auto-advance: completing the current page's fields moves straight to
+  // the next page without a Continue tap.
+  function advanceToPriority(nextForm = form) {
+    if (step !== 1) return;
+    if (validateStep1(nextForm) !== "") return;
     setStatus("");
-    persistDraft(form, editingId);
+    persistDraft(nextForm, editingId);
     router.push(priorityPath);
   }
 
-  function goToAllocation(e) {
-    e.preventDefault();
-    const err1 = validateStep1();
-    if (err1) {
-      setStatus(err1);
-      router.push(baseVisitsPath);
-      return;
-    }
-    const err2 = validateStep2();
-    if (err2) {
-      setStatus(err2);
+  function advanceToAllocation(nextForm = form) {
+    if (step !== 2) return;
+    if (validateStep1(nextForm) !== "") return;
+    const err = validateStep2(nextForm);
+    if (err) {
+      if (nextForm.priority && nextForm.visit_date && nextForm.started_at && nextForm.ended_at) setStatus(err);
       return;
     }
     setStatus("");
-    persistDraft(form, editingId);
+    persistDraft(nextForm, editingId);
     router.push(allocationPath);
   }
 
@@ -195,17 +189,17 @@ export default function Visits() {
 
   function handleChange(e) {
     const { name, value } = e.target;
-    setForm((s) => {
-      const next = { ...s, [name]: value };
-      if (name === "patient") {
-        next.appointment = "";
-        next.next_appointment = "";
-      }
-      if (name === "visit_source" && value !== "Appointment") {
-        next.appointment = "";
-      }
-      return next;
-    });
+    const next = { ...form, [name]: value };
+    if (name === "patient") {
+      next.appointment = "";
+      next.next_appointment = "";
+    }
+    if (name === "visit_source" && value !== "Appointment") {
+      next.appointment = "";
+    }
+    setForm(next);
+    if (step === 1) advanceToPriority(next);
+    else if (step === 2) advanceToAllocation(next);
   }
 
   function startEdit(v) {
@@ -339,7 +333,7 @@ export default function Visits() {
       <main className="crud-main">
       <div className="crud-content">
       {effectiveShowForm && (
-      <form onSubmit={step === 3 ? handleSubmit : step === 2 ? goToAllocation : goToPriority}>
+      <form onSubmit={step === 3 ? handleSubmit : (e) => e.preventDefault()}>
         <h2 style={{ margin: 0, fontSize: 20 }}>{step === 1 ? "Visit Details" : step === 2 ? "Priority & Schedule" : "Allocation & Discharge"}</h2>
 
         {step === 1 ? (
@@ -385,7 +379,6 @@ export default function Visits() {
         </>
         ) : null}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button type="submit">Continue to Priority</button>
           {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
         </div>
         </>
@@ -407,7 +400,6 @@ export default function Visits() {
         <input type="datetime-local" name="ended_at" value={form.ended_at} onChange={handleChange} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button type="button" onClick={() => goBack(baseVisitsPath)}>Back</button>
-          <button type="submit">Continue to Allocation</button>
         </div>
         </>
         ) : null}
