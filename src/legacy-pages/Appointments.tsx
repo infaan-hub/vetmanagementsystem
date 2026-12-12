@@ -278,6 +278,41 @@ export default function Appointments() {
         .status{margin:8px 2px 0;font-weight:700}
         .list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
         .record-card{padding:12px}
+        .appointment-list.list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+        .appointment-card.record-card{
+          margin:0;padding:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;
+          border:1px solid rgba(17,17,17,.09);border-radius:18px;
+          background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.78));
+          box-shadow:0 12px 30px rgba(17,17,17,.14);
+        }
+        .appointment-card__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(17,17,17,.05);border-bottom:1px solid rgba(17,17,17,.07)}
+        .appointment-card__status{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;background:rgba(17,17,17,.14);color:#111;white-space:nowrap}
+        .appointment-card--pending .appointment-card__status{background:#f7e3ae;color:#7a5200}
+        .appointment-card--scheduled .appointment-card__status{background:#cdeedd;color:#0d5c34}
+        .appointment-card--cancelled .appointment-card__status{background:#f6caca;color:#8c1d18}
+        .appointment-card--completed .appointment-card__status{background:rgba(17,17,17,.78);color:#fff}
+        .appointment-card__queue{font-size:11px;font-weight:800;background:#111;color:#fff;padding:3px 9px;border-radius:999px;white-space:nowrap}
+        .appointment-card__body{flex:1;display:flex;flex-direction:column;gap:5px;padding:12px}
+        .appointment-card__name{font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .appointment-card__when{font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .appointment-card__line{color:#444;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .appointment-card__note{font-size:12px;font-weight:700;color:#8a5a00}
+        .appointment-card .appointment-card__actions{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:8px}
+        .appointment-card .appointment-card__actions button,.appointment-card .appointment-card__actions a{width:auto;flex:1 1 42%;min-height:36px;display:inline-flex;align-items:center;justify-content:center;padding:8px 6px;font-size:12px;font-weight:700;text-align:center}
+        .appointment-card .appointment-card__actions .span2{flex-basis:100%}
+        @media (max-width: 640px){
+          .appointment-list.list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+          .appointment-card.record-card{border-radius:16px}
+          .appointment-card__head{padding:8px 10px}
+          .appointment-card__body{padding:10px;gap:4px}
+          .appointment-card__name{font-size:14px}
+          .appointment-card__when{font-size:12px}
+          .appointment-card__line{font-size:12px}
+          .appointment-card__note{font-size:11px}
+          .appointment-card .appointment-card__actions{gap:6px;padding-top:6px}
+          .appointment-card .appointment-card__actions button,.appointment-card .appointment-card__actions a{min-height:34px;font-size:11px;padding:7px 4px}
+          .appointment-card__status,.appointment-card__queue{font-size:10px;padding:2px 8px}
+        }
 
         @media (max-width: 900px){
           .layout{flex-direction:column;padding:14px}
@@ -460,46 +495,49 @@ export default function Appointments() {
           {appointments.length === 0 ? (
             <p style={{ margin: 0, color: "#555" }}>No appointments yet.</p>
           ) : null}
-          <div className="list">
-          {appointments.map((a) => (
-            <article key={a.id} className="record-card">
-              <strong>{a.patient_name || a.patient}</strong>
-              <div>{fmtAppointmentDate(a.date)}</div>
-              <div>{a.reason}</div>
-              <div>Status: <strong>{a.status || "Scheduled"}</strong></div>
-              {a.status === "Pending" ? (
-                <div style={{ fontWeight: 700, color: "#8a5a00" }}>
-                  Waiting for the doctor to accept{a.queue_position ? ` · Request #${a.queue_position} in queue` : ""}
-                </div>
-              ) : null}
-              {a.status === "Scheduled" ? (
-                <div style={{ fontWeight: 700 }}>
-                  Meeting time: {fmtAppointmentDate(a.date)}{a.queue_position ? ` · Queue #${a.queue_position}` : ""}
-                </div>
-              ) : null}
-              <div className="actions">
-                <button type="button" className="action-btn" onClick={() => startEdit(a)}>Edit</button>
-                <button type="button" className="action-btn" onClick={() => handleDelete(a.id)}>Delete</button>
-                {(!a.status || a.status === "Pending" || a.status === "Scheduled") ? (<button type="button" className="action-btn" onClick={() => handleCancel(a)}>Cancel</button>) : null}
-                {(isDoctor || isAdmin) && a.status !== "Cancelled" && a.status !== "Completed" ? (
-                  <a href={`/doctor/visits/form/?appointment=${a.id}`} className="action-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}>
-                    Start Visit
-                  </a>
+          <div className="list appointment-list">
+          {appointments.map((a) => {
+            const apptStatus = a.status || "Scheduled";
+            const statusClass = String(apptStatus).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+            return (
+            <article key={a.id} className={`record-card appointment-card appointment-card--${statusClass}`}>
+              <div className="appointment-card__head">
+                <span className="appointment-card__status">{apptStatus}</span>
+                {a.queue_position ? <span className="appointment-card__queue">{apptStatus === "Pending" ? "Request" : "Queue"} #{a.queue_position}</span> : null}
+              </div>
+              <div className="appointment-card__body">
+                <strong className="appointment-card__name">{a.patient_name || a.patient}</strong>
+                <div className="appointment-card__when">{apptStatus === "Pending" ? "Requested" : "Meeting"}: {fmtAppointmentDate(a.date)}</div>
+                {(isDoctor || isAdmin) && a.customer_name ? <div className="appointment-card__line">Owner: {a.customer_name}</div> : null}
+                {a.reason ? <div className="appointment-card__line">{a.reason}</div> : null}
+                {apptStatus === "Pending" ? (
+                  <div className="appointment-card__note">Waiting for the doctor to accept</div>
                 ) : null}
-                {a.customer_phone ? (
-                  <a
-                    href={`https://wa.me/${String(a.customer_phone).replace(/\D/g, "").replace(/^0/, "255")}?text=${encodeURIComponent(`Reminder: appointment for ${a.patient_name || "your pet"} on ${a.date || ""}`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="action-btn"
-                    style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}
-                  >
-                    WhatsApp Reminder
-                  </a>
-                ) : null}
+                <div className="actions appointment-card__actions">
+                  <button type="button" className="action-btn" onClick={() => startEdit(a)}>Edit</button>
+                  <button type="button" className="action-btn" onClick={() => handleDelete(a.id)}>Delete</button>
+                  {(!a.status || a.status === "Pending" || a.status === "Scheduled") ? (<button type="button" className="action-btn" onClick={() => handleCancel(a)}>Cancel</button>) : null}
+                  {(isDoctor || isAdmin) && a.status !== "Cancelled" && a.status !== "Completed" ? (
+                    <a href={`/doctor/visits/form/?appointment=${a.id}`} className="action-btn span2" style={{ textDecoration: "none" }}>
+                      Start Visit
+                    </a>
+                  ) : null}
+                  {a.customer_phone ? (
+                    <a
+                      href={`https://wa.me/${String(a.customer_phone).replace(/\D/g, "").replace(/^0/, "255")}?text=${encodeURIComponent(`Reminder: appointment for ${a.patient_name || "your pet"} on ${a.date || ""}`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="action-btn span2"
+                      style={{ textDecoration: "none" }}
+                    >
+                      WhatsApp Reminder
+                    </a>
+                  ) : null}
+                </div>
               </div>
             </article>
-          ))}
+            );
+          })}
           </div>
         </section>
         ) : null}

@@ -97,18 +97,45 @@ export default function DoctorAppointmentQueue() {
     }
   }
 
-  const chipStyle: React.CSSProperties = {
-    display: "inline-block",
-    padding: "3px 10px",
-    borderRadius: 999,
-    background: "rgba(17,17,17,.08)",
-    fontSize: 12,
-    fontWeight: 700,
-  };
-
   return (
     <div className="crud-page">
       <style>{crudThemeStyles}</style>
+      <style>{`
+        .queue-list.crud-list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+        .queue-card.crud-record-card{
+          margin:0;padding:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;
+          border:1px solid rgba(17,17,17,.09);border-radius:18px;
+          background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.78));
+          box-shadow:0 12px 30px rgba(17,17,17,.14);
+        }
+        .queue-card__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(17,17,17,.07)}
+        .queue-card--pending .queue-card__head{background:#fbf0d3}
+        .queue-card--scheduled .queue-card__head{background:#e2f5e9}
+        .queue-card__status{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;background:rgba(17,17,17,.14);color:#111;white-space:nowrap}
+        .queue-card--pending .queue-card__status{background:#f7e3ae;color:#7a5200}
+        .queue-card--scheduled .queue-card__status{background:#cdeedd;color:#0d5c34}
+        .queue-card__queue{font-size:11px;font-weight:800;background:#111;color:#fff;padding:3px 9px;border-radius:999px;white-space:nowrap}
+        .queue-card__body{flex:1;display:flex;flex-direction:column;gap:5px;padding:12px}
+        .queue-card__name{font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .queue-card__line{color:#444;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .queue-card__when{font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .queue-card__actions{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:8px}
+        .queue-card .queue-card__actions button,.queue-card .queue-card__actions a{width:auto;flex:1 1 42%;min-height:36px;display:inline-flex;align-items:center;justify-content:center;padding:8px 6px;font-size:12px;font-weight:700;text-align:center;text-decoration:none}
+        .queue-card .queue-card__actions .span2{flex-basis:100%}
+        @media (max-width: 640px){
+          .crud-panel{padding:12px}
+          .queue-list.crud-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+          .queue-card.crud-record-card{border-radius:16px}
+          .queue-card__head{padding:8px 10px}
+          .queue-card__body{padding:10px;gap:4px}
+          .queue-card__name{font-size:14px}
+          .queue-card__line{font-size:12px}
+          .queue-card__when{font-size:12px}
+          .queue-card .queue-card__actions{gap:6px;padding-top:6px}
+          .queue-card .queue-card__actions button,.queue-card .queue-card__actions a{min-height:34px;font-size:11px;padding:7px 4px}
+          .queue-card__status,.queue-card__queue{font-size:10px;padding:2px 8px}
+        }
+      `}</style>
       <div className="crud-shell">
       {isAdmin ? (
         <AdminSidebar variant="crud-sidebar" activeHref="/admin/appointments" />
@@ -163,19 +190,22 @@ export default function DoctorAppointmentQueue() {
         {pendingList.length === 0 ? (
           <p style={{ margin: "8px 0 0", color: "#555" }}>No pending appointments — new customer requests will appear here.</p>
         ) : null}
-        <div className="crud-list">
+        <div className="crud-list queue-list">
           {pendingList.map((a) => (
-            <div key={a.id} className="crud-record-card">
-              <strong>{a.patient_name || `Patient ${a.patient}`}</strong>
-              <div>{a.customer_name || `Customer ${a.customer}`}{a.customer_phone ? ` · ${a.customer_phone}` : ""}</div>
-              <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <span style={chipStyle}>Requested: {fmt(a.date)}</span>
-                {a.queue_position ? <span style={chipStyle}>Request #{a.queue_position}</span> : null}
+            <div key={a.id} className="crud-record-card queue-card queue-card--pending">
+              <div className="queue-card__head">
+                <span className="queue-card__status">Pending</span>
+                {a.queue_position ? <span className="queue-card__queue">Request #{a.queue_position}</span> : null}
               </div>
-              {a.reason ? <div style={{ marginTop: 6 }}>{a.reason}</div> : null}
-              <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button type="button" className="action-btn" onClick={() => handleAccept(a)}>Accept</button>
-                <button type="button" onClick={() => handleCancel(a)}>Cancel</button>
+              <div className="queue-card__body">
+                <strong className="queue-card__name">{a.patient_name || `Patient ${a.patient}`}</strong>
+                <div className="queue-card__line">{a.customer_name || `Customer ${a.customer}`}{a.customer_phone ? ` · ${a.customer_phone}` : ""}</div>
+                <div className="queue-card__when">Requested: {fmt(a.date)}</div>
+                {a.reason ? <div className="queue-card__line">{a.reason}</div> : null}
+                <div className="queue-card__actions">
+                  <button type="button" className="action-btn" onClick={() => handleAccept(a)}>Accept</button>
+                  <button type="button" onClick={() => handleCancel(a)}>Cancel</button>
+                </div>
               </div>
             </div>
           ))}
@@ -187,20 +217,23 @@ export default function DoctorAppointmentQueue() {
         {upcoming.length === 0 ? (
           <p style={{ margin: "8px 0 0", color: "#555" }}>No accepted appointments coming up. Accepted appointments will appear here in queue order.</p>
         ) : null}
-        <div className="crud-list">
+        <div className="crud-list queue-list">
           {upcoming.map((a) => (
-            <div key={a.id} className="crud-record-card">
-              <strong>{a.patient_name || `Patient ${a.patient}`}</strong>
-              <div>{a.customer_name || `Customer ${a.customer}`}</div>
-              <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <span style={chipStyle}>Queue #{a.queue_position ?? "-"}</span>
-                <span style={chipStyle}>Meeting: {fmt(a.date)}</span>
+            <div key={a.id} className="crud-record-card queue-card queue-card--scheduled">
+              <div className="queue-card__head">
+                <span className="queue-card__status">Scheduled</span>
+                <span className="queue-card__queue">Queue #{a.queue_position ?? "-"}</span>
               </div>
-              {a.reason ? <div style={{ marginTop: 6 }}>{a.reason}</div> : null}
-              <div style={{ marginTop: 10 }}>
-                <a href={`/doctor/visits/form/?appointment=${a.id}`} className="action-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}>
-                  Start Visit
-                </a>
+              <div className="queue-card__body">
+                <strong className="queue-card__name">{a.patient_name || `Patient ${a.patient}`}</strong>
+                <div className="queue-card__line">{a.customer_name || `Customer ${a.customer}`}</div>
+                <div className="queue-card__when">Meeting: {fmt(a.date)}</div>
+                {a.reason ? <div className="queue-card__line">{a.reason}</div> : null}
+                <div className="queue-card__actions">
+                  <a href={`/doctor/visits/form/?appointment=${a.id}`} className="action-btn span2">
+                    Start Visit
+                  </a>
+                </div>
               </div>
             </div>
           ))}

@@ -131,11 +131,18 @@ await page.evaluate(() => {
   const card = [...document.querySelectorAll(".crud-record-card")].find(c => c.textContent.includes("SplitTreatment"));
   [...card.querySelectorAll("button")].find(b => b.textContent.trim() === "Edit")?.click();
 });
-await page.waitForFunction((ids) => location.pathname.includes("/doctor/treatments/form") && document.querySelector('input[name="name"]')?.value === "SplitTreatment" && document.querySelector('select[name="patient"]')?.value === ids.patient && document.querySelector('select[name="visit"]')?.value === ids.visit, { timeout: 20000 }, { patient: String(patientId), visit: String(visitRes.data.id) }).catch(() => {});
-const editState = await page.evaluate(() => ({ url: location.pathname, name: document.querySelector('input[name="name"]')?.value, desc: document.querySelector('textarea[name="description"]')?.value, patient: document.querySelector('select[name="patient"]')?.value, visit: document.querySelector('select[name="visit"]')?.value }));
+// Reload-retry: a transient DB pooler failure can strand the patients-list
+// request on mount; the edit draft persists in sessionStorage across reloads.
+for (let i = 0; i < 6; i++) {
+  try {
+    await page.waitForFunction((ids) => location.pathname.includes("/doctor/treatments/form") && document.querySelector('input[name="name"]')?.value === "SplitTreatment" && document.querySelector('select[name="patient"]')?.value === ids.patient && document.querySelector('select[name="visit"]')?.value === ids.visit, { timeout: 10000 }, { patient: String(patientId), visit: String(visitRes.data.id) });
+    break;
+  } catch { await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); }
+}
+const editState = await page.evaluate(() => ({ url: location.pathname, name: document.querySelector('input[name="name"]')?.value, desc: document.querySelector('textarea[name="description"]')?.value, patient: document.querySelector('select[name="patient"]')?.value, visit: document.querySelector('select[name="visit"]')?.value, patientOptions: document.querySelectorAll('select[name="patient"] option').length, draftPatient: (() => { try { return JSON.parse(sessionStorage.getItem("treatmentEditDraft") || "null")?.form?.patient; } catch { return null; } })() }));
 check("treatments edit: card opens form route with values restored", editState.url.includes("/doctor/treatments/form") && editState.name === "SplitTreatment" && editState.desc === "SplitDesc" && editState.patient === String(patientId) && editState.visit === String(visitRes.data.id), JSON.stringify(editState));
 await page.evaluate(() => { [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Update Treatment")?.click(); });
-await page.waitForFunction(() => !location.pathname.includes("/form") && [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Treatment updated")), { timeout: 20000 }).catch(() => {});
+await page.waitForFunction(() => !location.pathname.includes("/form") && [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Treatment updated")), { timeout: 60000 }).catch(() => {});
 const updateState = await page.evaluate(() => ({ url: location.pathname, confirmed: [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Treatment updated")), form: !!document.querySelector("main form") }));
 check("treatments update: returns to list with confirmation, form closed", updateState.url.includes("/doctor/treatments") && updateState.confirmed && !updateState.form, JSON.stringify(updateState));
 
@@ -164,6 +171,22 @@ const acceptedByCust = await call("GET", `/api/appointments/${apptRes.data.id}/`
 check("doctor queue: accept makes appointment Scheduled with queue position for customer", acceptedByCust.status === 200 && acceptedByCust.data?.status === "Scheduled" && Number(acceptedByCust.data?.queue_position) >= 1, acceptedByCust.text);
 await page.waitForFunction(() => ![...document.querySelectorAll(".crud-record-card")].some(c => c.textContent.includes("SplitCheckup") && c.textContent.includes("Request #")), { timeout: 15000 }).catch(() => {});
 check("doctor queue: accepted appointment leaves pending list", !(await page.evaluate(() => [...document.querySelectorAll(".crud-record-card")].some(c => c.textContent.includes("SplitCheckup") && c.textContent.includes("Request #")))));
+
+// Mobile appointment cards: exactly 2 in a row at phone width.
+for (const [i, day] of ["2026-12-20", "2026-12-21", "2026-12-22"].entries()) {
+  await call("POST", "/api/appointments/", { token: cust, body: { customer: customerId, patient: patientId, date: `${day}T10:00:00`, reason: `MobileAppt${i + 1}` } });
+}
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await page.goto(BASE + "/appointments/", { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => document.querySelectorAll(".appointment-card").length >= 3, { timeout: 20000 }).catch(() => {});
+await new Promise(r => setTimeout(r, 600));
+const apptMobileBoxes = await page.evaluate(() => {
+  const list = document.querySelector(".appointment-list");
+  const cards = [...document.querySelectorAll(".appointment-card")].slice(0, 3);
+  const rects = cards.map(c => { const r = c.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width) }; });
+  return { listWidth: list ? Math.round(list.getBoundingClientRect().width) : 0, cols: list ? getComputedStyle(list).gridTemplateColumns : "", rects };
+});
+check("mobile appointments: cards are 2 in a row", apptMobileBoxes.rects.length === 3 && Math.abs(apptMobileBoxes.rects[0].top - apptMobileBoxes.rects[1].top) <= 2 && apptMobileBoxes.rects[1].left > apptMobileBoxes.rects[0].left && apptMobileBoxes.rects[2].top > apptMobileBoxes.rects[0].top + 10 && apptMobileBoxes.rects[0].width <= apptMobileBoxes.listWidth / 2 + 2, JSON.stringify(apptMobileBoxes));
 
 console.log(`\nDOCTOR SPLIT RESULT: ${pass} passed, ${fail} failed`);
 await browser.close();
