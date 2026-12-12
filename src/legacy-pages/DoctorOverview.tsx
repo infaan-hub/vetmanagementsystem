@@ -135,7 +135,7 @@ body{
           <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
           <Link href="/doctor/overview" className="active" aria-current="page"><NavIcon name="overview" />Overview</Link>
           <Link href="/patients"><NavIcon name="patients" />Patients</Link>
-          <Link href="/appointments"><NavIcon name="appointments" />Appointments</Link>
+          <Link href="/doctor/appointment"><NavIcon name="appointments" />Appointments</Link>
           <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
           <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
           <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>

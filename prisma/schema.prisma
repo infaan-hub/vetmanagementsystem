@@ -219,7 +219,7 @@ model Appointment {
   customerId Int      @map("customer_id")
   date       DateTime @db.Timestamptz(6)
   reason     String?  @db.Text
-  // Scheduled | Completed | Cancelled | No-show
+  // Pending (customer request) | Scheduled (doctor accepted) | Completed | Cancelled | No-show
   status     String   @default("Scheduled") @db.VarChar(20)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 

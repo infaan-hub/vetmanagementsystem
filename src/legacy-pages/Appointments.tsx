@@ -187,7 +187,7 @@ export default function Appointments() {
       patient: form.patient,
       date: form.date,
       reason: form.reason || "",
-      status: form.status || "Scheduled",
+      status: (isDoctor || isAdmin) ? (form.status || "Scheduled") : editingId ? (form.status || "Pending") : "Pending",
     };
     try {
       if (editingId) {
@@ -195,7 +195,7 @@ export default function Appointments() {
       } else {
         await API.post("/appointments/", payload);
       }
-      const msg = editingId ? "Appointment updated" : "Appointment added";
+      const msg = editingId ? "Appointment updated" : (isDoctor || isAdmin) ? "Appointment added" : "Appointment requested — waiting for the doctor to accept";
       clearForm();
       if (isSplitView) {
         try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
@@ -208,6 +208,10 @@ export default function Appointments() {
       console.error(err);
       setStatus("Failed to save appointment");
     }
+  }
+
+  function fmtAppointmentDate(v: any) {
+    return v ? String(v).replace("T", " ").slice(0, 16) : "";
   }
 
   return (
@@ -300,7 +304,7 @@ export default function Appointments() {
             <Link href="/doctor-dashboard"><NavIcon name="dashboard" />Dashboard</Link>
             <Link href="/doctor/overview"><NavIcon name="overview" />Overview</Link>
             <Link href="/patients"><NavIcon name="patients" />Patients</Link>
-            <Link href="/appointments" className="active" aria-current="page"><NavIcon name="appointments" />Appointments</Link>
+            <Link href="/doctor/appointment" className="active" aria-current="page"><NavIcon name="appointments" />Appointments</Link>
             <Link href="/doctor/customer"><NavIcon name="customers" />Customers</Link>
             <Link href="/doctor/visits"><NavIcon name="visits" />Visits</Link>
             <Link href="/doctor/treatments"><NavIcon name="treatments" />Treatments</Link>
@@ -353,12 +357,18 @@ export default function Appointments() {
               </div>
               <div>
                 <label>Status</label>
+                {(isDoctor || isAdmin) ? (
                 <select name="status" value={form.status} onChange={handleChange}>
+                  <option>Pending</option>
                   <option>Scheduled</option>
                   <option>Completed</option>
                   <option>Cancelled</option>
                   <option>No-show</option>
                 </select>
+                ) : (
+                <input name="status" value={editingId ? form.status : "Pending"} readOnly aria-readonly="true" />
+                )}
+                {!isDoctor && !isAdmin ? <p style={{ margin: "6px 0 0", color: "#555", fontSize: 13 }}>New appointments stay Pending until the doctor accepts them.</p> : null}
               </div>
               <div className="full">
                 <label>Reason</label>
@@ -422,6 +432,7 @@ export default function Appointments() {
               style={{ width: "auto", padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111", fontWeight: 700 }}
             >
               <option value="">All statuses</option>
+              <option>Pending</option>
               <option>Scheduled</option>
               <option>Completed</option>
               <option>Cancelled</option>
@@ -453,13 +464,23 @@ export default function Appointments() {
           {appointments.map((a) => (
             <article key={a.id} className="record-card">
               <strong>{a.patient_name || a.patient}</strong>
-              <div>{a.date}</div>
+              <div>{fmtAppointmentDate(a.date)}</div>
               <div>{a.reason}</div>
-              <div>Status: {a.status || "Scheduled"}</div>
+              <div>Status: <strong>{a.status || "Scheduled"}</strong></div>
+              {a.status === "Pending" ? (
+                <div style={{ fontWeight: 700, color: "#8a5a00" }}>
+                  Waiting for the doctor to accept{a.queue_position ? ` · Request #${a.queue_position} in queue` : ""}
+                </div>
+              ) : null}
+              {a.status === "Scheduled" ? (
+                <div style={{ fontWeight: 700 }}>
+                  Meeting time: {fmtAppointmentDate(a.date)}{a.queue_position ? ` · Queue #${a.queue_position}` : ""}
+                </div>
+              ) : null}
               <div className="actions">
                 <button type="button" className="action-btn" onClick={() => startEdit(a)}>Edit</button>
                 <button type="button" className="action-btn" onClick={() => handleDelete(a.id)}>Delete</button>
-                {(!a.status || a.status === "Scheduled") ? (<button type="button" className="action-btn" onClick={() => handleCancel(a)}>Cancel</button>) : null}
+                {(!a.status || a.status === "Pending" || a.status === "Scheduled") ? (<button type="button" className="action-btn" onClick={() => handleCancel(a)}>Cancel</button>) : null}
                 {(isDoctor || isAdmin) && a.status !== "Cancelled" && a.status !== "Completed" ? (
                   <a href={`/doctor/visits/form/?appointment=${a.id}`} className="action-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}>
                     Start Visit

@@ -149,6 +149,22 @@ await page.waitForFunction((cid) => location.pathname.includes("/appointments/fo
 const apptEdit = await page.evaluate(() => ({ url: location.pathname, customer: document.querySelector('select[name="customer"]')?.value, reason: document.querySelector('textarea[name="reason"]')?.value }));
 check("appointments edit: card opens /appointments/form/ with values restored", apptEdit.url.includes("/appointments/form") && apptEdit.customer === String(customerId) && apptEdit.reason === "SplitCheckup", JSON.stringify(apptEdit));
 
+// Doctor appointment queue: customer request arrives Pending, doctor accepts,
+// and the customer then sees Scheduled + queue position + meeting time.
+await page.goto(BASE + "/doctor/appointment/", { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => (document.body.textContent || "").includes("Appointment Queue") && [...document.querySelectorAll(".crud-record-card")].some(c => c.textContent.includes("SplitCheckup")), { timeout: 20000 });
+const queueBefore = await page.evaluate(() => (document.body.textContent || "").includes("Pending appointments"));
+check("doctor queue: page shows pending customer appointment", queueBefore);
+await page.evaluate(() => {
+  const card = [...document.querySelectorAll(".crud-record-card")].find(c => c.textContent.includes("SplitCheckup"));
+  [...card.querySelectorAll("button")].find(b => b.textContent.trim() === "Accept")?.click();
+});
+await page.waitForFunction(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Appointment accepted")), { timeout: 20000 }).catch(() => {});
+const acceptedByCust = await call("GET", `/api/appointments/${apptRes.data.id}/`, { token: cust });
+check("doctor queue: accept makes appointment Scheduled with queue position for customer", acceptedByCust.status === 200 && acceptedByCust.data?.status === "Scheduled" && Number(acceptedByCust.data?.queue_position) >= 1, acceptedByCust.text);
+await page.waitForFunction(() => ![...document.querySelectorAll(".crud-record-card")].some(c => c.textContent.includes("SplitCheckup") && c.textContent.includes("Request #")), { timeout: 15000 }).catch(() => {});
+check("doctor queue: accepted appointment leaves pending list", !(await page.evaluate(() => [...document.querySelectorAll(".crud-record-card")].some(c => c.textContent.includes("SplitCheckup") && c.textContent.includes("Request #")))));
+
 console.log(`\nDOCTOR SPLIT RESULT: ${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail ? 1 : 0);

@@ -26,21 +26,19 @@ import {
 //  - doctorFull : doctor CRUD, customer read-only (own records)
 //      visits, vitals, medical-notes,
 //      medications, documents, treatments
-//  - customerFull : customer CRUD, doctor read-only
-//      appointments
-//  - shared     : any authenticated user may write; customers are scoped
+//  - shared     : doctor/admin and customers may write; customers are scoped
 //      to their own records, staff (doctor/admin) may act for any customer
-//      patients
+//      patients, appointments
 //  - receipts   : doctor CRUD (matches the doctor-only Receipts UI),
 //      customer read-only (own receipts) — the Django class had this inverted
 //      relative to the UI, which made doctor receipt entry impossible.
 //  - customers    : any authenticated user, scoped to their own customer row(s)
 // Roles: doctor = User.isStaff, customer = everyone else (as in Django).
 // ---------------------------------------------------------------------------
-type Mode = "doctorFull" | "customerFull" | "shared" | "receipts" | "customers";
+type Mode = "doctorFull" | "shared" | "receipts" | "customers";
 
 const DOCUMENT_TYPES = ["Rabies Certificate", "Spay/Neuter Certificate", "Vaccination", "Referral", "Other"];
-const APPOINTMENT_STATUSES = ["Scheduled", "Completed", "Cancelled", "No-show"];
+const APPOINTMENT_STATUSES = ["Pending", "Scheduled", "Completed", "Cancelled", "No-show"];
 
 async function customerForUser(user: User): Promise<Customer | null> {
   return prisma.customer.findFirst({ where: { userId: user.id } });
@@ -113,11 +111,13 @@ export const serializers: Record<string, (row: any) => any> = {
     patient: r.patientId,
     patient_name: r.patient?.name ?? "",
     customer: r.customerId,
+    customer_name: r.customer?.fullName ?? "",
     customer_phone: r.customer?.phone ?? null,
     date: iso(r.date),
     appointment_date: iso(r.date),
     reason: r.reason ?? null,
     status: r.status ?? "Scheduled",
+    queue_position: r.queuePosition ?? null,
     created_at: iso(r.createdAt),
   }),
 
@@ -345,7 +345,7 @@ const resources: Record<string, ResourceConfig> = {
   },
 
   appointments: {
-    mode: "customerFull",
+    mode: "shared",
     delegate: prisma.appointment,
     include: { patient: true, customer: true },
     scopeWhere: (_u, customer) => (customer ? { customerId: customer.id } : { id: -1 }),
@@ -354,14 +354,24 @@ const resources: Record<string, ResourceConfig> = {
       const p = toIntOrNull(sp.get("patient"));
       return p ? { patientId: p } : {};
     },
-    afterWrite: async (row) => {
-      await notifyCustomerUser(
-        row.customerId,
-        "appointment_booked",
-        "Appointment booked",
-        `Appointment for ${row.patient?.name || "your pet"} on ${row.date ? new Date(row.date).toLocaleString() : ""}`,
-        "/appointments"
-      );
+    afterWrite: async (row, user, _body, existing) => {
+      const pet = row.patient?.name || "your pet";
+      const when = row.date ? new Date(row.date).toLocaleString() : "";
+      const queueText = row.queuePosition ? ` You are #${row.queuePosition} in the queue.` : "";
+      if (!existing) {
+        if (row.status === "Pending") {
+          await notifyCustomerUser(row.customerId, "appointment_requested", "Appointment requested", `Your appointment for ${pet} on ${when} is waiting for the doctor to accept it.`, "/appointments");
+        } else {
+          await notifyCustomerUser(row.customerId, "appointment_booked", "Appointment confirmed", `Appointment for ${pet} on ${when}.${queueText}`, "/appointments");
+        }
+        return;
+      }
+      if (existing.status === row.status) return;
+      if (row.status === "Scheduled") {
+        await notifyCustomerUser(row.customerId, "appointment_accepted", "Appointment accepted by doctor", `The doctor accepted your appointment for ${pet}. Your meeting time is ${when}.${queueText}`, "/appointments");
+      } else if (row.status === "Cancelled" && user.isStaff) {
+        await notifyCustomerUser(row.customerId, "appointment_cancelled", "Appointment cancelled", `Your appointment for ${pet} on ${when} was cancelled by the clinic.`, "/appointments");
+      }
     },
     createData: async (user, customer, body) => {
       const f = body.fields;
@@ -372,7 +382,10 @@ const resources: Record<string, ResourceConfig> = {
       if (!date) fail(400, "Appointment date is required");
       const statusValue = str(f.status);
       if (statusValue && !APPOINTMENT_STATUSES.includes(statusValue)) fail(400, "Invalid appointment status");
-      return { patientId: patient.id, customerId: user.isStaff ? patient.customerId : own!.id, date, reason: str(f.reason) ?? null, status: statusValue && APPOINTMENT_STATUSES.includes(statusValue) ? statusValue : "Scheduled" };
+      // Customers only *request* appointments: they always start Pending
+      // until a doctor accepts them. Staff bookings are confirmed directly.
+      const status = user.isStaff ? statusValue || "Scheduled" : "Pending";
+      return { patientId: patient.id, customerId: user.isStaff ? patient.customerId : own!.id, date, reason: str(f.reason) ?? null, status };
     },
     updateData: async (row, user, customer, body) => {
       const f = body.fields;
@@ -390,6 +403,13 @@ const resources: Record<string, ResourceConfig> = {
       if (body.has("status")) {
         const statusValue = str(f.status);
         if (!statusValue || !APPOINTMENT_STATUSES.includes(statusValue)) fail(400, "Invalid appointment status");
+        if (!user.isStaff && statusValue !== row.status) {
+          // Customers may cancel their own pending/scheduled appointment,
+          // but only the doctor can accept (Pending -> Scheduled) or
+          // otherwise change its status.
+          if (statusValue !== "Cancelled") fail(403, "Only the doctor can accept or change this appointment");
+          if (!["Pending", "Scheduled"].includes(row.status)) fail(400, "Only a pending or scheduled appointment can be cancelled");
+        }
         data.status = statusValue;
       }
       return data;
@@ -852,8 +872,6 @@ function writeAllowed(mode: Mode, user: User): boolean {
     case "doctorFull":
     case "receipts":
       return user.isStaff;
-    case "customerFull":
-      return !user.isStaff;
     case "shared":
       return true;
     case "customers":
@@ -896,6 +914,40 @@ async function syncNextAppointment(row: any, when: Date) {
     "/appointments"
   );
   return prisma.visit.findUnique({ where: { id: row.id }, include: visitInclude() });
+}
+
+// Queue position for appointments: within the same status (Pending requests
+// or Scheduled/accepted meetings) and calendar day, ordered by meeting
+// date/time then id. Exposed as queue_position so customers can see their
+// place in the doctor's queue and doctors can run the day list in order.
+async function appointmentQueuePositions(rows: any[]): Promise<void> {
+  const keyOf = (d: any) => {
+    const date = d instanceof Date ? d : new Date(d);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+  };
+  const buckets = new Map<string, { status: string; day: string }>();
+  for (const r of rows) {
+    r.queuePosition = null;
+    if (r?.status !== "Pending" && r?.status !== "Scheduled") continue;
+    const day = keyOf(r.date);
+    if (!day) continue;
+    buckets.set(`${r.status}|${day}`, { status: r.status, day });
+  }
+  if (!buckets.size) return;
+  const positions = new Map<number, number>();
+  await Promise.all([...buckets.values()].map(async ({ status, day }) => {
+    const start = new Date(`${day}T00:00:00.000Z`);
+    const end = new Date(start.getTime() + 86400000);
+    const ids = await prisma.appointment.findMany({
+      where: { status, date: { gte: start, lt: end } },
+      orderBy: [{ date: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    ids.forEach((row, i) => positions.set(row.id, i + 1));
+  }));
+  for (const r of rows) {
+    if (positions.has(r.id)) r.queuePosition = positions.get(r.id);
+  }
 }
 
 export function resourceHandlers(name: string) {
@@ -956,6 +1008,7 @@ export function resourceHandlers(name: string) {
         ...(take !== undefined ? { take } : {}),
         ...(skip !== undefined ? { skip } : {}),
       });
+      if (name === "appointments") await appointmentQueuePositions(rows);
       // Heavy binary fields are stripped from lists unless explicitly
       // requested (?include_photo=1 / ?include_file=1); detail routes keep them.
       const includePhoto = sp.get("include_photo") === "1";
@@ -985,6 +1038,7 @@ export function resourceHandlers(name: string) {
       if (name === "visits" && __nextAppointmentAt) {
         row = (await syncNextAppointment(row, __nextAppointmentAt as Date)) ?? row;
       }
+      if (name === "appointments") await appointmentQueuePositions([row]);
       if (cfg.afterWrite) {
         try {
           await cfg.afterWrite(row, user!, body, null);
@@ -1005,6 +1059,7 @@ export function resourceHandlers(name: string) {
       const { id } = await ctx.params;
       const row = await fetchScoped(cfg, Number(id), user!, customer);
       if (!row) return detailError(404, "Not found.");
+      if (name === "appointments") await appointmentQueuePositions([row]);
       return json(serialize(row));
     } catch (e) {
       return handleError(e);
@@ -1028,6 +1083,7 @@ export function resourceHandlers(name: string) {
       if (name === "visits" && __nextAppointmentAt) {
         row = (await syncNextAppointment(row, __nextAppointmentAt as Date)) ?? row;
       }
+      if (name === "appointments") await appointmentQueuePositions([row]);
       if (cfg.afterWrite) {
         try {
           await cfg.afterWrite(row, user!, body, existing);

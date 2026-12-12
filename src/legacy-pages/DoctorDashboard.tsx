@@ -82,7 +82,7 @@ const NAV_ITEMS = [
   { label: "Dashboard", icon: "dashboard", href: "/doctor-dashboard" },
   { label: "Overview", icon: "overview", href: "/doctor/overview" },
   { label: "Patients", icon: "patients", href: "/patients" },
-  { label: "Appointments", icon: "appointments", href: "/appointments" },
+  { label: "Appointments", icon: "appointments", href: "/doctor/appointment" },
   { label: "Customers", icon: "customers", href: "/doctor/customer" },
   { label: "Visits", icon: "visits", href: "/doctor/visits" },
   { label: "Treatments", icon: "treatments", href: "/doctor/treatments" },
