@@ -10,9 +10,23 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Documents() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/documents" : "/doctor/documents";
+  const formPath = `${basePath}/form`;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Split view: doctor list and registration form live on separate routes.
+  // Admin routes keep the previous inline form behavior.
+  const isSplitView = !isAdminRoute && Boolean(pathname?.startsWith("/doctor/"));
+  const showList = !isSplitView || !isFormRoute;
+  const EDIT_KEY = "documentEditDraft";
+  const FLASH_KEY = "documentFlash";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const fileRef = useRef<any>(null);
   const [patients, setPatients] = useState<any[]>([]);
@@ -36,6 +50,29 @@ export default function Documents() {
     loadPatients();
     loadCustomers();
     loadDocuments();
+  }, []);
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    if (isFormRoute) {
+      try {
+        const raw = sessionStorage.getItem(EDIT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d?.form) setForm((s) => ({ ...s, ...d.form }));
+          if (d?.editingId) setEditingId(d.editingId);
+        }
+      } catch (_err) {}
+    } else {
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          setStatus(flash);
+          sessionStorage.removeItem(FLASH_KEY);
+        }
+      } catch (_err) {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -87,22 +124,33 @@ export default function Documents() {
   }
 
   function clearForm() {
+    try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {}
     setEditingId(null);
     setForm({ patient: "", title: "", file: null, description: "", expiry_date: "" });
     if (fileRef.current) fileRef.current.value = "";
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
   function startEdit(d) {
-    setShowRegisterForm(true);
-    setEditingId(d.id);
-    setForm({
+    const nextForm = {
       patient: String(d.patient?.id ?? d.patient ?? ""),
       title: d.title || "",
       file: null,
       description: d.description || "",
       expiry_date: d.expiry_date || "",
-    });
+    };
+    setShowRegisterForm(true);
+    setEditingId(d.id);
+    setForm(nextForm);
     if (fileRef.current) fileRef.current.value = "";
+    if (isSplitView) {
+      try { sessionStorage.setItem(EDIT_KEY, JSON.stringify({ editingId: d.id, form: nextForm })); } catch (_err) {}
+      router.push(formPath);
+    }
   }
 
   async function handleDelete(id) {
@@ -137,7 +185,6 @@ export default function Documents() {
         await API.patch(`/documents/${editingId}/`, fd, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        setStatus("Document updated");
       } else {
         if (!form.file) {
           setStatus("File is required for new document");
@@ -146,9 +193,15 @@ export default function Documents() {
         await API.post("/documents/", fd, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        setStatus("Document added");
       }
+      const msg = editingId ? "Document updated" : "Document added";
       clearForm();
+      if (isSplitView) {
+        try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
+        router.push(basePath);
+        return;
+      }
+      setStatus(msg);
       await loadDocuments();
     } catch (err) {
       console.error(err);
@@ -206,6 +259,7 @@ export default function Documents() {
       )}
       <main className="crud-main">
       <div className="crud-content">
+      {showList ? (
       <div className="crud-record-card">
         <h3>Generate Full Patient PDF Report 🐾</h3>
         <label>Patient For Report</label>
@@ -221,7 +275,8 @@ export default function Documents() {
           {generatingPdf ? "Generating..." : "Download Full PDF"}
         </button>
       </div>
-      {showRegisterForm && (
+      ) : null}
+      {(isSplitView ? isFormRoute : showRegisterForm) && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -244,10 +299,12 @@ export default function Documents() {
         <label>Expiry Date</label>
         <input type="date" name="expiry_date" value={(form as any).expiry_date || ""} onChange={handleChange} />
         <button type="submit">{editingId ? "Update Document" : "Add Document"}</button>
-        {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        {isSplitView ? <button type="button" onClick={() => router.push(basePath)}>Back to Documents</button> : null}
+        {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
       </form>
       )}
       <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
+      {showList ? (
       <section className="crud-panel">
         <div
           style={{
@@ -291,8 +348,8 @@ export default function Documents() {
           </select>
           <button
             type="button"
-            onClick={() => setShowRegisterForm((v) => !v)}
-            aria-expanded={showRegisterForm}
+            onClick={() => { if (isSplitView) { try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {} router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+            aria-expanded={isSplitView ? undefined : showRegisterForm}
             style={{
               width: "auto",
               flexShrink: 0,
@@ -305,7 +362,7 @@ export default function Documents() {
               cursor: "pointer",
             }}
           >
-            {showRegisterForm ? "Hide form" : "+ Register Document"}
+            {isSplitView ? "+ Register Document" : showRegisterForm ? "Hide form" : "+ Register Document"}
           </button>
         </div>
         {documents.length === 0 ? (
@@ -340,6 +397,7 @@ export default function Documents() {
       ))}
       </div>
       </section>
+      ) : null}
       </div>
       </main>
       </div>

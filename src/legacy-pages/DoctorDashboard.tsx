@@ -94,10 +94,10 @@ const NAV_ITEMS = [
 ];
 
 const QUICK_ACTIONS = [
-  { label: "Add Patient", icon: <PawIcon />, href: "/patients" },
-  { label: "New Appointment", icon: <CalendarIcon />, href: "/appointments" },
-  { label: "New Visit", icon: <StethoscopeIcon />, href: "/doctor/visits" },
-  { label: "New Receipt", icon: <ReceiptIcon />, href: "/doctor/receipts" },
+  { label: "Add Patient", icon: <PawIcon />, href: "/patients/form" },
+  { label: "New Appointment", icon: <CalendarIcon />, href: "/appointments/form" },
+  { label: "New Visit", icon: <StethoscopeIcon />, href: "/doctor/visits/form" },
+  { label: "New Receipt", icon: <ReceiptIcon />, href: "/doctor/receipts/form" },
 ];
 
 function parseDay(value: string | null): Date | null {

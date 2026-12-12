@@ -9,9 +9,23 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Treatments() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/treatments" : "/doctor/treatments";
+  const formPath = `${basePath}/form`;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Split view: doctor list and registration form live on separate routes.
+  // Admin routes keep the previous inline form behavior.
+  const isSplitView = !isAdminRoute && Boolean(pathname?.startsWith("/doctor/"));
+  const showList = !isSplitView || !isFormRoute;
+  const EDIT_KEY = "treatmentEditDraft";
+  const FLASH_KEY = "treatmentFlash";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
@@ -31,6 +45,30 @@ export default function Treatments() {
   useEffect(() => {
     loadPatients();
     loadTreatments();
+  }, []);
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    if (isFormRoute) {
+      try {
+        const raw = sessionStorage.getItem(EDIT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d?.form) setForm((s) => ({ ...s, ...d.form }));
+          if (d?.editingId) setEditingId(d.editingId);
+          if (d?.form?.patient) loadVisits(d.form.patient);
+        }
+      } catch (_err) {}
+    } else {
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          setStatus(flash);
+          sessionStorage.removeItem(FLASH_KEY);
+        }
+      } catch (_err) {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -77,6 +115,7 @@ export default function Treatments() {
   }
 
   function clearForm() {
+    try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {}
     setEditingId(null);
     setForm({
       patient: "",
@@ -88,19 +127,29 @@ export default function Treatments() {
     });
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
   function startEdit(t) {
-    setShowRegisterForm(true);
     const patientId = String(t.patient?.id ?? t.patient ?? "");
-    setEditingId(t.id);
-    setForm({
+    const nextForm = {
       patient: patientId,
       visit: String(t.visit?.id ?? t.visit ?? ""),
       name: t.name || "",
       date: t.date || "",
       veterinarian: t.veterinarian || "",
       description: t.description || "",
-    });
+    };
+    setShowRegisterForm(true);
+    setEditingId(t.id);
+    setForm(nextForm);
     loadVisits(patientId);
+    if (isSplitView) {
+      try { sessionStorage.setItem(EDIT_KEY, JSON.stringify({ editingId: t.id, form: nextForm })); } catch (_err) {}
+      router.push(formPath);
+    }
   }
 
   async function handleDelete(id) {
@@ -133,12 +182,17 @@ export default function Treatments() {
     try {
       if (editingId) {
         await API.patch(`/treatments/${editingId}/`, payload);
-        setStatus("Treatment updated");
       } else {
         await API.post("/treatments/", payload);
-        setStatus("Treatment added");
       }
+      const msg = editingId ? "Treatment updated" : "Treatment added";
       clearForm();
+      if (isSplitView) {
+        try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
+        router.push(basePath);
+        return;
+      }
+      setStatus(msg);
       await loadTreatments();
     } catch (err) {
       console.error(err);
@@ -177,7 +231,7 @@ export default function Treatments() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      {showRegisterForm && (
+      {(isSplitView ? isFormRoute : showRegisterForm) && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -198,10 +252,12 @@ export default function Treatments() {
         <label>Description</label>
         <textarea name="description" value={form.description} onChange={handleChange} placeholder="Description" />
         <button type="submit">{editingId ? "Update Treatment" : "Add Treatment"}</button>
-        {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        {isSplitView ? <button type="button" onClick={() => router.push(basePath)}>Back to Treatments</button> : null}
+        {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
       </form>
       )}
       <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
+      {showList ? (
       <section className="crud-panel">
         <div
           style={{
@@ -224,8 +280,8 @@ export default function Treatments() {
           />
           <button
             type="button"
-            onClick={() => setShowRegisterForm((v) => !v)}
-            aria-expanded={showRegisterForm}
+            onClick={() => { if (isSplitView) { try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {} router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+            aria-expanded={isSplitView ? undefined : showRegisterForm}
             style={{
               width: "auto",
               flexShrink: 0,
@@ -238,7 +294,7 @@ export default function Treatments() {
               cursor: "pointer",
             }}
           >
-            {showRegisterForm ? "Hide form" : "+ Register Treatment"}
+            {isSplitView ? "+ Register Treatment" : showRegisterForm ? "Hide form" : "+ Register Treatment"}
           </button>
         </div>
         {treatments.length === 0 ? (
@@ -255,6 +311,7 @@ export default function Treatments() {
       ))}
       </div>
       </section>
+      ) : null}
       </div>
       </main>
       </div>

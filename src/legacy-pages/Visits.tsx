@@ -20,6 +20,12 @@ export default function Visits() {
   const priorityPath = `${baseVisitsPath}/priority`;
   const allocationPath = isAdminRoute ? "/admin/visit/allocation" : "/doctor/visit/allocation";
   const step = pathname?.includes("/allocation") ? 3 : pathname?.includes("/priority") ? 2 : 1;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Doctor routes split the visit list and step-1 form. Admin keeps the
+  // existing always-visible process form.
+  const isSplitView = !isAdminRoute && Boolean(pathname?.startsWith("/doctor/"));
+  const formPath = `${baseVisitsPath}/form`;
   const isProcess = Boolean(pathname?.startsWith("/doctor/") || pathname?.startsWith("/admin/"));
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
@@ -71,7 +77,7 @@ export default function Visits() {
   });
   const [status, setStatus] = useState("");
   const [visitSearch, setVisitSearch] = useState("");
-  const effectiveShowForm = isProcess ? true : showRegisterForm;
+  const effectiveShowForm = isSplitView ? isFormRoute || step > 1 : isProcess ? true : showRegisterForm;
 
   const DRAFT_KEY = "visitProcessDraft";
   const FLASH_KEY = "visitProcessFlash";
@@ -159,7 +165,9 @@ export default function Visits() {
     // linked appointment from ?appointment=<id> and jump to Priority.
     try {
       const apptIdParam = new URLSearchParams(window.location.search).get("appointment");
-      if (apptIdParam && step === 1) {
+      if (apptIdParam && step === 1 && isSplitView && !isFormRoute) {
+        router.replace(`${formPath}?appointment=${encodeURIComponent(apptIdParam)}`);
+      } else if (apptIdParam && step === 1) {
         void API.get(`/appointments/${apptIdParam}/`)
           .then((res) => {
             const a = res.data;
@@ -182,8 +190,8 @@ export default function Visits() {
     const f = draft?.form;
     const step1Ok = !!(f?.patient && f?.visit_type && f?.visit_source && (f.visit_source !== "Appointment" || f.appointment));
     const step2Ok = !!(step1Ok && f?.priority && f?.visit_date && f?.started_at);
-    if (step === 2 && !step1Ok) router.replace(baseVisitsPath);
-    else if (step === 3 && !step2Ok) router.replace(step1Ok ? priorityPath : baseVisitsPath);
+    if (step === 2 && !step1Ok) router.replace(isSplitView ? formPath : baseVisitsPath);
+    else if (step === 3 && !step2Ok) router.replace(step1Ok ? priorityPath : isSplitView ? formPath : baseVisitsPath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -245,6 +253,11 @@ export default function Visits() {
     });
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(baseVisitsPath);
+  }
   function nowLocalInput() {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -300,7 +313,8 @@ export default function Visits() {
     setForm(nextForm);
     persistDraft(nextForm, v.id);
     setStatus("Editing visit");
-    if (step !== 1) router.push(baseVisitsPath);
+    if (isSplitView) router.push(formPath);
+    else if (step !== 1) router.push(baseVisitsPath);
   }
 
   async function handleDelete(id) {
@@ -321,7 +335,7 @@ export default function Visits() {
     const err1 = validateStep1();
     if (err1) {
       setStatus(err1);
-      if (step !== 1) router.push(baseVisitsPath);
+      if (step !== 1) router.push(isSplitView ? formPath : baseVisitsPath);
       return;
     }
     const err2 = validateStep2();
@@ -476,7 +490,8 @@ export default function Visits() {
         </>
         ) : null}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+          {isSplitView ? <button type="button" onClick={() => router.push(baseVisitsPath)}>Back to Visits</button> : null}
+          {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
         </div>
         </>
         ) : null}
@@ -496,7 +511,7 @@ export default function Visits() {
         <label>Ended At</label>
         <input type="datetime-local" name="ended_at" value={form.ended_at} onChange={handleChange} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => goBack(baseVisitsPath)}>Back</button>
+          <button type="button" onClick={() => goBack(isSplitView ? formPath : baseVisitsPath)}>Back</button>
         </div>
         </>
         ) : null}
@@ -534,14 +549,14 @@ export default function Visits() {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button type="button" onClick={() => goBack(priorityPath)}>Back</button>
           <button type="submit">{editingId ? "Update Visit" : "Save Visit"}</button>
-          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+          {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
         </div>
         </>
         ) : null}
       </form>
       )}
       <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
-      {step === 1 ? (
+      {(step === 1 && (!isSplitView || !isFormRoute)) ? (
       <section className="crud-panel">
         <div
           style={{
@@ -566,11 +581,11 @@ export default function Visits() {
             }}
             style={{ width: "auto", flex: "1 1 180px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
           />
-{!isProcess ? (
+{(isSplitView || !isProcess) ? (
           <button
             type="button"
-            onClick={() => setShowRegisterForm((v) => !v)}
-            aria-expanded={showRegisterForm}
+            onClick={() => { if (isSplitView) { clearDraft(); router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+            aria-expanded={isSplitView ? undefined : showRegisterForm}
             style={{
               width: "auto",
               flexShrink: 0,
@@ -583,7 +598,7 @@ export default function Visits() {
               cursor: "pointer",
             }}
           >
-            {showRegisterForm ? "Hide form" : "+ Register Visit"}
+            {isSplitView ? "+ Register Visit" : showRegisterForm ? "Hide form" : "+ Register Visit"}
           </button>
           ) : null}
         </div>

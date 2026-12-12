@@ -9,9 +9,23 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Vitals() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/vitals" : "/doctor/vitals";
+  const formPath = `${basePath}/form`;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Split view: doctor list and registration form live on separate routes.
+  // Admin routes keep the previous inline form behavior.
+  const isSplitView = !isAdminRoute && Boolean(pathname?.startsWith("/doctor/"));
+  const showList = !isSplitView || !isFormRoute;
+  const EDIT_KEY = "vitalsEditDraft";
+  const FLASH_KEY = "vitalsFlash";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
@@ -35,6 +49,30 @@ export default function Vitals() {
   useEffect(() => {
     loadPatients();
     loadVitals();
+  }, []);
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    if (isFormRoute) {
+      try {
+        const raw = sessionStorage.getItem(EDIT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d?.form) setForm((s) => ({ ...s, ...d.form }));
+          if (d?.editingId) setEditingId(d.editingId);
+          if (d?.form?.patient) loadVisits(d.form.patient);
+        }
+      } catch (_err) {}
+    } else {
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          setStatus(flash);
+          sessionStorage.removeItem(FLASH_KEY);
+        }
+      } catch (_err) {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -78,6 +116,7 @@ export default function Vitals() {
   }
 
   function clearForm() {
+    try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {}
     setEditingId(null);
     setForm({
       patient: "",
@@ -99,11 +138,14 @@ export default function Vitals() {
     if (name === "patient") loadVisits(value);
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
   function startEdit(v) {
-    setShowRegisterForm(true);
     const patientId = String(v.patient?.id ?? v.patient ?? v.visit?.patient ?? "");
-    setEditingId(v.id);
-    setForm({
+    const nextForm = {
       patient: patientId,
       visit: String(v.visit?.id ?? v.visit ?? ""),
       temperature: v.temperature ?? "",
@@ -114,8 +156,15 @@ export default function Vitals() {
       notes: v.notes || "",
       allergy_description: v.allergy_description || v.allergy || "",
       allergy_severity: v.allergy_severity || "",
-    });
+    };
+    setShowRegisterForm(true);
+    setEditingId(v.id);
+    setForm(nextForm);
     loadVisits(patientId);
+    if (isSplitView) {
+      try { sessionStorage.setItem(EDIT_KEY, JSON.stringify({ editingId: v.id, form: nextForm })); } catch (_err) {}
+      router.push(formPath);
+    }
   }
 
   async function handleDelete(id) {
@@ -153,12 +202,17 @@ export default function Vitals() {
     try {
       if (editingId) {
         await API.patch(`/vitals/${editingId}/`, payload);
-        setStatus("Vitals updated");
       } else {
         await API.post("/vitals/", payload);
-        setStatus("Vitals added");
       }
+      const msg = editingId ? "Vitals updated" : "Vitals added";
       clearForm();
+      if (isSplitView) {
+        try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
+        router.push(basePath);
+        return;
+      }
+      setStatus(msg);
       await loadVitals();
     } catch (err) {
       console.error(err);
@@ -197,7 +251,7 @@ export default function Vitals() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      {showRegisterForm && (
+      {(isSplitView ? isFormRoute : showRegisterForm) && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -226,10 +280,12 @@ export default function Vitals() {
         <label>Notes</label>
         <textarea name="notes" value={form.notes} onChange={handleChange} placeholder="Notes" />
         <button type="submit">{editingId ? "Update Vitals" : "Add Vitals"}</button>
-        {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        {isSplitView ? <button type="button" onClick={() => router.push(basePath)}>Back to Vitals</button> : null}
+        {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
       </form>
       )}
       <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
+      {showList ? (
       <section className="crud-panel">
         <div
           style={{
@@ -252,8 +308,8 @@ export default function Vitals() {
           />
           <button
             type="button"
-            onClick={() => setShowRegisterForm((v) => !v)}
-            aria-expanded={showRegisterForm}
+            onClick={() => { if (isSplitView) { try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {} router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+            aria-expanded={isSplitView ? undefined : showRegisterForm}
             style={{
               width: "auto",
               flexShrink: 0,
@@ -266,7 +322,7 @@ export default function Vitals() {
               cursor: "pointer",
             }}
           >
-            {showRegisterForm ? "Hide form" : "+ Register Vitals"}
+            {isSplitView ? "+ Register Vitals" : showRegisterForm ? "Hide form" : "+ Register Vitals"}
           </button>
         </div>
         {vitals.length === 0 ? (
@@ -285,6 +341,7 @@ export default function Vitals() {
       ))}
       </div>
       </section>
+      ) : null}
       </div>
       </main>
       </div>

@@ -9,9 +9,23 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function MedicalNotes() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/medical-notes" : "/doctor/medical-notes";
+  const formPath = `${basePath}/form`;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Split view: doctor list and registration form live on separate routes.
+  // Admin routes keep the previous inline form behavior.
+  const isSplitView = !isAdminRoute && Boolean(pathname?.startsWith("/doctor/"));
+  const showList = !isSplitView || !isFormRoute;
+  const EDIT_KEY = "medicalNoteEditDraft";
+  const FLASH_KEY = "medicalNoteFlash";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [patients, setPatients] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
@@ -28,6 +42,30 @@ export default function MedicalNotes() {
   useEffect(() => {
     loadPatients();
     loadNotes();
+  }, []);
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    if (isFormRoute) {
+      try {
+        const raw = sessionStorage.getItem(EDIT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d?.form) setForm((s) => ({ ...s, ...d.form }));
+          if (d?.editingId) setEditingId(d.editingId);
+          if (d?.form?.patient) loadVisits(d.form.patient);
+        }
+      } catch (_err) {}
+    } else {
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          setStatus(flash);
+          sessionStorage.removeItem(FLASH_KEY);
+        }
+      } catch (_err) {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -77,21 +115,32 @@ export default function MedicalNotes() {
   }
 
   function clearForm() {
+    try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {}
     setEditingId(null);
     setForm({ patient: "", visit: "", body: "" });
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
   function startEdit(n) {
-    setShowRegisterForm(true);
     const visitId = String(n.visit?.id ?? n.visit ?? "");
     const patientId = String(n.patient?.id ?? n.patient ?? n.visit?.patient ?? "");
-    setEditingId(n.id);
-    setForm({
+    const nextForm = {
       patient: patientId,
       visit: visitId,
       body: n.note || n.body || "",
-    });
+    };
+    setShowRegisterForm(true);
+    setEditingId(n.id);
+    setForm(nextForm);
     loadVisits(patientId);
+    if (isSplitView) {
+      try { sessionStorage.setItem(EDIT_KEY, JSON.stringify({ editingId: n.id, form: nextForm })); } catch (_err) {}
+      router.push(formPath);
+    }
   }
 
   async function handleDelete(id) {
@@ -117,12 +166,17 @@ export default function MedicalNotes() {
     try {
       if (editingId) {
         await API.patch(`/medical-notes/${editingId}/`, payload);
-        setStatus("Note updated");
       } else {
         await API.post("/medical-notes/", payload);
-        setStatus("Note added");
       }
+      const msg = editingId ? "Note updated" : "Note added";
       clearForm();
+      if (isSplitView) {
+        try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
+        router.push(basePath);
+        return;
+      }
+      setStatus(msg);
       await loadNotes();
     } catch (err) {
       console.error(err);
@@ -161,7 +215,7 @@ export default function MedicalNotes() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      {showRegisterForm && (
+      {(isSplitView ? isFormRoute : showRegisterForm) && (
       <form onSubmit={handleSubmit}>
         <label>Patient</label>
         <select name="patient" value={form.patient} onChange={handleChange} required>
@@ -176,10 +230,12 @@ export default function MedicalNotes() {
         <label>Medical Note</label>
         <textarea name="body" value={form.body} onChange={handleChange} required />
         <button type="submit">{editingId ? "Update Note" : "Add Note"}</button>
-        {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+        {isSplitView ? <button type="button" onClick={() => router.push(basePath)}>Back to Medical Notes</button> : null}
+        {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
       </form>
       )}
       <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
+      {showList ? (
       <section className="crud-panel">
         <div
           style={{
@@ -202,8 +258,8 @@ export default function MedicalNotes() {
           />
           <button
             type="button"
-            onClick={() => setShowRegisterForm((v) => !v)}
-            aria-expanded={showRegisterForm}
+            onClick={() => { if (isSplitView) { try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {} router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+            aria-expanded={isSplitView ? undefined : showRegisterForm}
             style={{
               width: "auto",
               flexShrink: 0,
@@ -216,7 +272,7 @@ export default function MedicalNotes() {
               cursor: "pointer",
             }}
           >
-            {showRegisterForm ? "Hide form" : "+ Register Note"}
+            {isSplitView ? "+ Register Note" : showRegisterForm ? "Hide form" : "+ Register Note"}
           </button>
         </div>
         {notes.length === 0 ? (
@@ -233,6 +289,7 @@ export default function MedicalNotes() {
       ))}
       </div>
       </section>
+      ) : null}
       </div>
       </main>
       </div>

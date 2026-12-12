@@ -124,7 +124,7 @@ await page.goto(BASE + "/doctor/overview/", { waitUntil: "domcontentloaded" });
 await page.evaluate(() => { [...document.querySelectorAll("button")].find(b => b.textContent.trim().includes("Appointments"))?.click(); });
 await page.waitForFunction(() => [...document.querySelectorAll("a")].some(a => (a.getAttribute("href") || "").includes("appointment=")), { timeout: 20000 }).catch(() => {});
 const startHref = await page.evaluate((aid) => [...document.querySelectorAll("a")].find(a => (a.getAttribute("href") || "").includes(`appointment=${aid}`))?.getAttribute("href"), apptId);
-check("overview: Start Visit link present", !!startHref && startHref.includes(`/doctor/visits/?appointment=${apptId}`), String(startHref));
+check("overview: Start Visit link present", !!startHref && startHref.includes(`/doctor/visits/form/?appointment=${apptId}`), String(startHref));
 await page.evaluate((href) => { [...document.querySelectorAll("a")].find(a => a.getAttribute("href") === href)?.click(); }, startHref);
 await page.waitForFunction(() => location.pathname.includes("/doctor/visits/priority"), { timeout: 20000 }).catch(() => {});
 check("start visit: lands on priority page prefilled", page.url().includes("/doctor/visits/priority"), page.url());

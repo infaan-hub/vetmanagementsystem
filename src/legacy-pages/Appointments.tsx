@@ -8,6 +8,7 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Appointments() {
   const [customers, setCustomers] = useState<any[]>([]);
@@ -29,11 +30,47 @@ export default function Appointments() {
   const isDoctor = role === "doctor";
   const isAdmin = role === "admin";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/appointments" : "/appointments";
+  const formPath = `${basePath}/form`;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Only the doctor route uses the split list/form. Customers keep the
+  // inline form at /appointments; admins keep it on /admin/appointments.
+  const isSplitView = isDoctor && !isAdminRoute && Boolean(pathname?.startsWith("/appointments"));
+  const showList = !isSplitView || !isFormRoute;
+  const EDIT_KEY = "appointmentEditDraft";
+  const FLASH_KEY = "appointmentFlash";
 
   useEffect(() => {
     loadCustomers();
     loadPatients();
     loadAppointments();
+  }, []);
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    if (isFormRoute) {
+      try {
+        const raw = sessionStorage.getItem(EDIT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d?.form) setForm((s) => ({ ...s, ...d.form }));
+          if (d?.editingId) setEditingId(d.editingId);
+        }
+      } catch (_err) {}
+    } else {
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          setStatus(flash);
+          sessionStorage.removeItem(FLASH_KEY);
+        }
+      } catch (_err) {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -86,21 +123,32 @@ export default function Appointments() {
   }
 
   function clearForm() {
+    try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {}
     setEditingId(null);
     setForm({ customer: "", patient: "", date: "", reason: "", status: "Scheduled" });
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
   function startEdit(a) {
-    setShowRegisterForm(true);
-    setEditingId(a.id);
-    setForm({
+    const nextForm = {
       customer: String(a.customer?.id ?? a.customer ?? ""),
       patient: String(a.patient?.id ?? a.patient ?? ""),
       date: a.date ? String(a.date).slice(0, 16) : "",
       reason: a.reason || "",
       status: a.status || "Scheduled",
-    });
+    };
+    setShowRegisterForm(true);
+    setEditingId(a.id);
+    setForm(nextForm);
     setStatus("Editing appointment");
+    if (isSplitView) {
+      try { sessionStorage.setItem(EDIT_KEY, JSON.stringify({ editingId: a.id, form: nextForm })); } catch (_err) {}
+      router.push(formPath);
+    }
   }
 
   async function handleDelete(id) {
@@ -144,12 +192,17 @@ export default function Appointments() {
     try {
       if (editingId) {
         await API.patch(`/appointments/${editingId}/`, payload);
-        setStatus("Appointment updated");
       } else {
         await API.post("/appointments/", payload);
-        setStatus("Appointment added");
       }
+      const msg = editingId ? "Appointment updated" : "Appointment added";
       clearForm();
+      if (isSplitView) {
+        try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
+        router.push(basePath);
+        return;
+      }
+      setStatus(msg);
       await loadAppointments();
     } catch (err) {
       console.error(err);
@@ -272,7 +325,7 @@ export default function Appointments() {
       )}
 
       <main className="main">
-        {showRegisterForm && (
+        {(isSplitView ? isFormRoute : showRegisterForm) && (
         <section className="form-card">
           <form onSubmit={handleSubmit}>
             <div className="grid">
@@ -316,13 +369,15 @@ export default function Appointments() {
               <button type="submit" className="action-btn">
                 {editingId ? "Update Appointment" : "Add Appointment"}
               </button>
-              {editingId ? <button type="button" className="action-btn" onClick={clearForm}>Cancel</button> : null}
+              {isSplitView ? <button type="button" className="action-btn" onClick={() => router.push(basePath)}>Back to Appointments</button> : null}
+              {editingId ? <button type="button" className="action-btn" onClick={cancelEdit}>Cancel</button> : null}
             </div>
           </form>
         </section>
         )}
         <p className="status">{status}</p>
 
+        {showList ? (
         <section
           style={{
             background: "rgba(255,255,255,.72)",
@@ -374,8 +429,8 @@ export default function Appointments() {
             </select>
             <button
               type="button"
-              onClick={() => setShowRegisterForm((v) => !v)}
-              aria-expanded={showRegisterForm}
+              onClick={() => { if (isSplitView) { try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {} router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+              aria-expanded={isSplitView ? undefined : showRegisterForm}
               style={{
                 width: "auto",
                 flexShrink: 0,
@@ -388,7 +443,7 @@ export default function Appointments() {
                 cursor: "pointer",
               }}
             >
-              {showRegisterForm ? "Hide form" : "+ Register Appointment"}
+              {isSplitView ? "+ Register Appointment" : showRegisterForm ? "Hide form" : "+ Register Appointment"}
             </button>
           </div>
           {appointments.length === 0 ? (
@@ -406,7 +461,7 @@ export default function Appointments() {
                 <button type="button" className="action-btn" onClick={() => handleDelete(a.id)}>Delete</button>
                 {(!a.status || a.status === "Scheduled") ? (<button type="button" className="action-btn" onClick={() => handleCancel(a)}>Cancel</button>) : null}
                 {(isDoctor || isAdmin) && a.status !== "Cancelled" && a.status !== "Completed" ? (
-                  <a href={`/doctor/visits/?appointment=${a.id}`} className="action-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}>
+                  <a href={`/doctor/visits/form/?appointment=${a.id}`} className="action-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, padding: "9px 16px", fontWeight: 700, fontSize: 14 }}>
                     Start Visit
                   </a>
                 ) : null}
@@ -426,6 +481,7 @@ export default function Appointments() {
           ))}
           </div>
         </section>
+        ) : null}
       </main>
     </div>
   );

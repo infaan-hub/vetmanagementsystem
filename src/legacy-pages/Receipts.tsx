@@ -9,9 +9,23 @@ import SidebarBrand from "@/components/SidebarBrand";
 import NavIcon from "@/components/NavIcons";
 import AdminSidebar from "@/components/AdminSidebar";
 import { getRole } from "@/utils/auth";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Receipts() {
   const isAdmin = typeof window !== "undefined" && getRole() === "admin";
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
+  const basePath = isAdminRoute ? "/admin/receipts" : "/doctor/receipts";
+  const formPath = `${basePath}/form`;
+  const normalizedPath = (pathname || "").replace(/\/+$/, "");
+  const isFormRoute = normalizedPath.endsWith("/form");
+  // Split view: doctor list and registration form live on separate routes.
+  // Admin routes keep the previous inline form behavior.
+  const isSplitView = !isAdminRoute && Boolean(pathname?.startsWith("/doctor/"));
+  const showList = !isSplitView || !isFormRoute;
+  const EDIT_KEY = "receiptEditDraft";
+  const FLASH_KEY = "receiptFlash";
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
@@ -29,6 +43,29 @@ export default function Receipts() {
   useEffect(() => {
     loadReceipts();
     loadCustomers();
+  }, []);
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    if (isFormRoute) {
+      try {
+        const raw = sessionStorage.getItem(EDIT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d?.form) setForm((s) => ({ ...s, ...d.form }));
+          if (d?.editingId) setEditingId(d.editingId);
+        }
+      } catch (_err) {}
+    } else {
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          setStatus(flash);
+          sessionStorage.removeItem(FLASH_KEY);
+        }
+      } catch (_err) {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toList(data) {
@@ -67,20 +104,31 @@ export default function Receipts() {
   }
 
   function clearForm() {
+    try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {}
     setEditingId(null);
     setForm({ amount: "", date: "", status: "Pending", customer: "" });
   }
 
+
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
   function startEdit(r) {
-    setShowRegisterForm(true);
-    setEditingId(r.id);
-    setForm({
+    const nextForm = {
       amount: r.amount || "",
       date: r.date || "",
       status: r.status || "Pending",
       customer: String(r.customer?.id ?? r.customer ?? ""),
-    });
+    };
+    setShowRegisterForm(true);
+    setEditingId(r.id);
+    setForm(nextForm);
     setStatus("Editing receipt");
+    if (isSplitView) {
+      try { sessionStorage.setItem(EDIT_KEY, JSON.stringify({ editingId: r.id, form: nextForm })); } catch (_err) {}
+      router.push(formPath);
+    }
   }
 
   async function handleDelete(id) {
@@ -122,12 +170,17 @@ export default function Receipts() {
     try {
       if (editingId) {
         await API.patch(`/receipts/${editingId}/`, payload);
-        setStatus("Receipt updated");
       } else {
         await API.post("/receipts/", payload);
-        setStatus("Receipt added");
       }
+      const msg = editingId ? "Receipt updated" : "Receipt added";
       clearForm();
+      if (isSplitView) {
+        try { sessionStorage.setItem(FLASH_KEY, msg); } catch (_err) {}
+        router.push(basePath);
+        return;
+      }
+      setStatus(msg);
       await loadReceipts();
     } catch (err) {
       console.error(err);
@@ -240,7 +293,7 @@ export default function Receipts() {
       )}
 
       <main className="main">
-        {showRegisterForm && (
+        {(isSplitView ? isFormRoute : showRegisterForm) && (
 <section className="form-card">
           <form onSubmit={handleSubmit}>
             <div className="grid">
@@ -274,13 +327,15 @@ export default function Receipts() {
               <button type="submit" className="action-btn">
                 {editingId ? "Update Receipt" : "Add Receipt"}
               </button>
-              {editingId ? <button type="button" className="action-btn" onClick={clearForm}>Cancel</button> : null}
+              {isSplitView ? <button type="button" className="action-btn" onClick={() => router.push(basePath)}>Back to Receipts</button> : null}
+              {editingId ? <button type="button" className="action-btn" onClick={cancelEdit}>Cancel</button> : null}
             </div>
           </form>
           </section>
         )}
         <p className="status">{status}</p>
 
+              {showList ? (
               <section className="crud-panel">
         <div
           style={{
@@ -322,8 +377,8 @@ export default function Receipts() {
           </select>
           <button
             type="button"
-            onClick={() => setShowRegisterForm((v) => !v)}
-            aria-expanded={showRegisterForm}
+            onClick={() => { if (isSplitView) { try { sessionStorage.removeItem(EDIT_KEY); } catch (_err) {} router.push(formPath); } else setShowRegisterForm((v) => !v); }}
+            aria-expanded={isSplitView ? undefined : showRegisterForm}
             style={{
               width: "auto",
               flexShrink: 0,
@@ -336,7 +391,7 @@ export default function Receipts() {
               cursor: "pointer",
             }}
           >
-            {showRegisterForm ? "Hide form" : "+ Register Receipt"}
+            {isSplitView ? "+ Register Receipt" : showRegisterForm ? "Hide form" : "+ Register Receipt"}
           </button>
         </div>
         {receipts.length === 0 ? (
@@ -358,6 +413,7 @@ export default function Receipts() {
           ))}
           </div>
         </section>
+      ) : null}
       </main>
     </div>
   );

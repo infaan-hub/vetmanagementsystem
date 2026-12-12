@@ -68,6 +68,21 @@ await page.evaluate((l) => {
   localStorage.setItem("role", "doctor"); localStorage.setItem("username", l.user.username); localStorage.setItem("email", l.user.email);
 }, docLogin.data);
 await page.goto(BASE + "/doctor/visits/", { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b => b.textContent.trim().includes("Register Visit")), { timeout: 20000 });
+const visitListState = await page.evaluate(() => ({
+  body: document.body.textContent || "",
+  hasSearch: !!document.querySelector('input[placeholder="Search visits..."]'),
+  hasForm: !!document.querySelector('.crud-content form'),
+}));
+check("visits list: heading/search/register shown, no form until Register tapped", visitListState.body.includes("Visits 🐾") && visitListState.hasSearch && !visitListState.hasForm, JSON.stringify(visitListState).slice(0, 300));
+for (let i = 0; i < 20; i++) {
+  await page.evaluate(() => { [...document.querySelectorAll("button")].find(b => b.textContent.trim().includes("Register Visit"))?.click(); });
+  try {
+    await page.waitForFunction(() => location.pathname.includes("/doctor/visits/form") && !!document.querySelector('select[name="patient"]'), { timeout: 1000 });
+    break;
+  } catch {}
+}
+check("register tap: visit form opens at /doctor/visits/form/", page.url().includes("/doctor/visits/form"));
 await page.waitForFunction(() => document.querySelectorAll('select[name="patient"] option').length > 1, { timeout: 20000 });
 await new Promise(r => setTimeout(r, 600));
 
@@ -115,7 +130,7 @@ check("auto-goes to allocation when ended fixed (no Continue tap)", true);
 await clickBtn("Back");
 await page.waitForFunction(() => location.pathname.includes("/priority") && document.querySelector('select[name="priority"]')?.value === "Urgent", { timeout: 15000 });
 await clickBtn("Back");
-await page.waitForFunction((pid) => (location.pathname === "/doctor/visits/" || location.pathname === "/doctor/visits") && document.querySelector('select[name="patient"]')?.value === pid, { timeout: 60000 }, String(patientId));
+await page.waitForFunction((pid) => location.pathname.includes("/doctor/visits/form") && document.querySelector('select[name="patient"]')?.value === pid, { timeout: 60000 }, String(patientId));
 const retained = await page.evaluate(() => ({
   patient: document.querySelector('select[name="patient"]')?.value,
   source: document.querySelector('select[name="visit_source"]')?.value,
@@ -158,6 +173,7 @@ check("next appointment datetime set before save", (await page.evaluate(() => do
 await clickBtn("Save Visit");
 await page.waitForFunction(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Visit added")), { timeout: 20000 }).catch(() => {});
 check("save: back to /doctor/visits/ with 'Visit added'", page.url().includes("/doctor/visits") && !page.url().includes("/allocation") && (await page.evaluate(() => [...document.querySelectorAll(".status-msg")].some(e => (e.textContent || "").includes("Visit added")))), page.url());
+check("save: list page shows cards, form stays closed", !(await page.$('.crud-content form')) && !!(await page.$('.crud-list')));
 await page.waitForFunction(() => (document.querySelector(".crud-list")?.textContent || "").includes("VisitPet"), { timeout: 20000 }).catch(() => {});
 const listText = await page.evaluate(() => document.querySelector(".crud-list")?.textContent || "");
 check("list card shows new fields", listText.includes("VisitPet") && listText.includes("Follow-up") && listText.includes("Urgent") && listText.includes("Appointment") && listText.includes("Room 2") && listText.includes("Consultation Ward") && listText.includes("Outcome: Completed"), listText.slice(0, 400));
@@ -182,7 +198,7 @@ await page.evaluate((pid) => {
   const card = [...document.querySelectorAll(".crud-record-card")].find(c => c.textContent.includes("VisitPet"));
   [...card.querySelectorAll("button")].find(b => b.textContent.trim() === "Edit")?.click();
 }, patientId);
-await page.waitForFunction(() => document.querySelector('select[name="visit_source"]')?.value === "Appointment", { timeout: 15000 }).catch(() => {});
+await page.waitForFunction((aid) => document.querySelector('select[name="visit_source"]')?.value === "Appointment" && document.querySelector('select[name="appointment"]')?.value === aid, { timeout: 15000 }, String(appt1.data.id)).catch(() => {});
 const editState = await page.evaluate(() => ({
   source: document.querySelector('select[name="visit_source"]')?.value,
   appt: document.querySelector('select[name="appointment"]')?.value,

@@ -208,7 +208,7 @@ body{
                           <td>{a.status || "-"}</td>
                           <td>
                             {a.status !== "Cancelled" && a.status !== "Completed" && a.id ? (
-                              <a href={`/doctor/visits/?appointment=${a.id}`} style={{ fontWeight: 700, textDecoration: "none" }}>
+                              <a href={`/doctor/visits/form/?appointment=${a.id}`} style={{ fontWeight: 700, textDecoration: "none" }}>
                                 Start Visit
                               </a>
                             ) : (
