@@ -204,6 +204,19 @@ const docPats = await call("GET", "/api/patients/", { token: docTok });
 const docUI = (docPats.data || []).find(p => p.name === "DoctorPetUI");
 check("doctor UI: patient created for selected customer", !!docUI && docUI.customer === customerClientId, (JSON.stringify(docUI) || "undefined").slice(0, 250));
 
+// ---------- Mobile patient cards: exactly 2 in a row ----------
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await page.goto(BASE + "/patients/", { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => document.querySelectorAll(".patient-card").length >= 3, { timeout: 20000 });
+await new Promise(r => setTimeout(r, 600));
+const mobileBoxes = await page.evaluate(() => {
+  const list = document.querySelector(".patient-list");
+  const cards = [...document.querySelectorAll(".patient-card")].slice(0, 3);
+  const rects = cards.map(c => { const r = c.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width) }; });
+  return { listWidth: Math.round(list.getBoundingClientRect().width), cols: getComputedStyle(list).gridTemplateColumns, rects };
+});
+check("mobile list: patient cards are 2 in a row", mobileBoxes.rects.length === 3 && Math.abs(mobileBoxes.rects[0].top - mobileBoxes.rects[1].top) <= 2 && mobileBoxes.rects[1].left > mobileBoxes.rects[0].left && mobileBoxes.rects[2].top > mobileBoxes.rects[0].top + 10 && mobileBoxes.rects[0].width <= mobileBoxes.listWidth / 2 + 2, JSON.stringify(mobileBoxes));
+
 console.log(`\nPATIENT PROCESS RESULT: ${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail ? 1 : 0);

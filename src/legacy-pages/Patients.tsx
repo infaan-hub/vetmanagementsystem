@@ -530,6 +530,165 @@ export default function Patients() {
   return (
     <div className="crud-page">
       <style>{crudThemeStyles}</style>
+      <style>{`
+        .patient-list.crud-list{
+          grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+          gap:16px;
+          margin-top:14px;
+        }
+        .patient-card.crud-record-card{
+          margin:0;
+          padding:0;
+          min-width:0;
+          overflow:hidden;
+          display:flex;
+          flex-direction:column;
+          border:1px solid rgba(17,17,17,.09);
+          border-radius:20px;
+          background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.78));
+          box-shadow:0 12px 30px rgba(17,17,17,.14);
+        }
+        .patient-card__media{
+          position:relative;
+          flex:none;
+          background:#ece7df;
+        }
+        .patient-card__media .patient-photo{
+          width:100%;
+          height:auto;
+          aspect-ratio:4/3;
+          display:block;
+          object-fit:cover;
+          border:0;
+          border-radius:0;
+        }
+        .patient-card__id{
+          position:absolute;
+          top:8px;
+          left:8px;
+          max-width:78%;
+          padding:3px 8px;
+          border-radius:999px;
+          background:rgba(17,17,17,.72);
+          color:#fff;
+          font-size:10px;
+          font-weight:800;
+          letter-spacing:.02em;
+          white-space:nowrap;
+          overflow:hidden;
+          text-overflow:ellipsis;
+        }
+        .patient-card__body{
+          flex:1;
+          display:flex;
+          flex-direction:column;
+          gap:5px;
+          padding:12px;
+        }
+        .patient-card__name{
+          display:block;
+          font-size:17px;
+          line-height:1.2;
+          white-space:nowrap;
+          overflow:hidden;
+          text-overflow:ellipsis;
+        }
+        .patient-card__subtitle,.patient-card__owner{
+          white-space:nowrap;
+          overflow:hidden;
+          text-overflow:ellipsis;
+        }
+        .patient-card__subtitle{
+          color:#333;
+          font-size:13px;
+          font-weight:600;
+        }
+        .patient-card__owner{
+          color:#666;
+          font-size:12px;
+        }
+        .patient-card__meta{
+          display:flex;
+          flex-wrap:wrap;
+          gap:6px;
+          margin-top:2px;
+        }
+        .patient-card__meta span{
+          padding:3px 8px;
+          border-radius:999px;
+          background:rgba(17,17,17,.07);
+          color:#222;
+          font-size:11px;
+          font-weight:700;
+          line-height:1.3;
+          white-space:nowrap;
+        }
+        .patient-card__actions{
+          margin-top:auto;
+          padding-top:8px;
+          display:grid;
+          grid-template-columns:1fr 1fr;
+          gap:8px;
+        }
+        .patient-card__actions button{
+          width:100%;
+          min-height:38px;
+          padding:8px 6px;
+          font-size:13px;
+          white-space:nowrap;
+        }
+        .patient-card__delete{
+          color:#b3261e !important;
+          background:rgba(179,38,30,.08) !important;
+          border-color:rgba(179,38,30,.28) !important;
+        }
+        .patient-card__delete:hover{
+          background:#b3261e !important;
+          color:#fff !important;
+        }
+        @media (max-width: 900px){
+          .patient-list.crud-list{
+            grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+          }
+        }
+        @media (max-width: 640px){
+          .crud-panel{
+            padding:12px;
+          }
+          .patient-list.crud-list{
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:10px;
+          }
+          .patient-card.crud-record-card{
+            border-radius:16px;
+          }
+          .patient-card__body{
+            padding:10px;
+            gap:4px;
+          }
+          .patient-card__name{
+            font-size:15px;
+          }
+          .patient-card__subtitle{
+            font-size:12px;
+          }
+          .patient-card__owner{
+            font-size:11px;
+          }
+          .patient-card__meta span{
+            font-size:10px;
+            padding:2px 7px;
+          }
+          .patient-card__actions{
+            gap:6px;
+            padding-top:6px;
+          }
+          .patient-card__actions button{
+            min-height:36px;
+            font-size:12px;
+          }
+        }
+      `}</style>
       <div className="crud-shell">
       {isAdmin ? (
         <AdminSidebar variant="crud-sidebar" activeHref="/admin/patients" />
@@ -863,20 +1022,44 @@ export default function Patients() {
             {patientSearch ? `No patients match "${patientSearch}".` : isSplitView ? "No patients yet — tap + Register Patient to add one 🐾" : "No patients yet — add one with the form above 🐾"}
           </p>
         ) : null}
-      <div className="crud-list">
-        {patients.map((p) => (
-          <div key={p.id} className="crud-record-card">
-            <img
-              className="patient-photo"
-              src={getPhotoForPatient(p) || svgPlaceholder}
-              alt={p.name || "patient"}
-            />
-            <strong>{p.name}</strong>
-            <div>{p.species} {p.breed || ""}</div>
-            <button type="button" className="action-btn" onClick={() => startEdit(p)}>Edit</button>
-            <button type="button" className="action-btn" onClick={() => handleDelete(p.id)}>Delete</button>
+      <div className="crud-list patient-list">
+        {patients.map((p) => {
+          const customerId = String(p.customer?.id ?? p.customer_id ?? p.customer ?? "");
+          const owner =
+            customers.find((c: any) => String(c.id ?? c.customer_id ?? "") === customerId) ||
+            (customerId && currentClient && String(currentClient.id ?? currentClient.customer_id ?? "") === customerId ? currentClient : null);
+          const ownerName = p.customer_name || owner?.full_name || owner?.username || "";
+          const subtitle = [p.species, p.breed].filter(Boolean).join(" · ") || "Details not set";
+          const weight = p.weight_kg != null && String(p.weight_kg).trim() !== "" && Number(p.weight_kg) !== 0 ? String(p.weight_kg) : "";
+          return (
+          <div key={p.id} className="crud-record-card patient-card">
+            <div className="patient-card__media">
+              <img
+                className="patient-photo"
+                src={getPhotoForPatient(p) || svgPlaceholder}
+                alt={p.name || "patient"}
+              />
+              {p.patient_id ? <span className="patient-card__id">{p.patient_id}</span> : null}
+            </div>
+            <div className="patient-card__body">
+              <strong className="patient-card__name">{p.name || "Unnamed patient"}</strong>
+              <div className="patient-card__subtitle">{subtitle}</div>
+              {ownerName ? <div className="patient-card__owner">Owner: {ownerName}</div> : null}
+              {p.gender || weight || p.color ? (
+                <div className="patient-card__meta">
+                  {p.gender ? <span>{p.gender}</span> : null}
+                  {weight ? <span>{weight} kg</span> : null}
+                  {p.color ? <span>{p.color}</span> : null}
+                </div>
+              ) : null}
+              <div className="patient-card__actions">
+                <button type="button" className="action-btn" onClick={() => startEdit(p)}>Edit</button>
+                <button type="button" className="patient-card__delete" onClick={() => handleDelete(p.id)}>Delete</button>
+              </div>
+            </div>
           </div>
-        ))}
+          );
+        })}
       </div>
       </section>
       ) : null}
