@@ -188,6 +188,21 @@ const apptMobileBoxes = await page.evaluate(() => {
 });
 check("mobile appointments: cards are 2 in a row", apptMobileBoxes.rects.length === 3 && Math.abs(apptMobileBoxes.rects[0].top - apptMobileBoxes.rects[1].top) <= 2 && apptMobileBoxes.rects[1].left > apptMobileBoxes.rects[0].left && apptMobileBoxes.rects[2].top > apptMobileBoxes.rects[0].top + 10 && apptMobileBoxes.rects[0].width <= apptMobileBoxes.listWidth / 2 + 2, JSON.stringify(apptMobileBoxes));
 
+// Mobile customer cards (/doctor/customer/): exactly 2 in a row at phone width.
+for (const u of ["smoketest_mobilcust1", "smoketest_mobilcust2"]) {
+  await call("POST", "/api/register/", { body: { username: u, email: `${u}@test.local`, password: "TestPass123!", full_name: u } });
+}
+await page.goto(BASE + "/doctor/customer/", { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => document.querySelectorAll(".customer-card").length >= 3, { timeout: 20000 }).catch(() => {});
+await new Promise(r => setTimeout(r, 600));
+const custMobileBoxes = await page.evaluate(() => {
+  const grid = document.querySelector(".customers-grid");
+  const cards = [...document.querySelectorAll(".customer-card")].slice(0, 3);
+  const rects = cards.map(c => { const r = c.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width) }; });
+  return { listWidth: grid ? Math.round(grid.getBoundingClientRect().width) : 0, cols: grid ? getComputedStyle(grid).gridTemplateColumns : "", rects };
+});
+check("mobile customers: cards are 2 in a row", custMobileBoxes.rects.length === 3 && Math.abs(custMobileBoxes.rects[0].top - custMobileBoxes.rects[1].top) <= 2 && custMobileBoxes.rects[1].left > custMobileBoxes.rects[0].left && custMobileBoxes.rects[2].top > custMobileBoxes.rects[0].top + 10 && custMobileBoxes.rects[0].width <= custMobileBoxes.listWidth / 2 + 2, JSON.stringify(custMobileBoxes));
+
 console.log(`\nDOCTOR SPLIT RESULT: ${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail ? 1 : 0);

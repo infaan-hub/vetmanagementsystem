@@ -117,10 +117,35 @@ export default function Customers() {
         .nav a.active,.nav a:hover{background:#000;color:#fff}
         .main{flex:1;min-width:0}
         .card{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:18px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
-        .customers-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-        .customer-card{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border-radius:16px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.1)}
-        .view-btn{width:auto;margin-top:10px;padding:7px 14px;border-radius:999px;background:#fff;border:1px solid rgba(0,0,0,.2);color:#111;font-weight:700;cursor:pointer}
-        .view-btn:hover{background:#111;color:#fff}
+        .customers-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+        .customer-card{min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(17,17,17,.09);border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.78));box-shadow:0 12px 30px rgba(17,17,17,.13)}
+        .customer-card__head{display:flex;align-items:center;gap:10px;padding:12px;background:rgba(17,17,17,.05);border-bottom:1px solid rgba(17,17,17,.07)}
+        .customer-card__avatar{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#111;color:#fff;font-weight:800;font-size:15px}
+        .customer-card__title{min-width:0}
+        .customer-card__name{display:block;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .customer-card__sub{display:block;color:#666;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .customer-card__body{flex:1;display:flex;flex-direction:column;gap:5px;padding:12px}
+        .customer-card__line{color:#333;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .customer-card__missing{color:#888;font-style:italic}
+        .view-btn{width:100%;min-height:38px;margin-top:auto;padding:8px 6px;border-radius:999px;background:#111;border:1px solid #111;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+        .view-btn:hover{background:#000;color:#fff}
+        @media (max-width: 900px){
+          .layout{flex-direction:column;padding:14px;gap:12px}
+          .sidebar{width:100%;height:auto;position:static}
+        }
+        @media (max-width: 640px){
+          .layout{padding:10px}
+          .card{padding:12px}
+          .customers-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+          .customer-card{border-radius:16px}
+          .customer-card__head{padding:10px}
+          .customer-card__avatar{width:36px;height:36px;font-size:13px}
+          .customer-card__body{padding:10px;gap:4px}
+          .customer-card__name{font-size:14px}
+          .customer-card__sub{font-size:11px}
+          .customer-card__line{font-size:12px}
+          .view-btn{min-height:36px;font-size:12px;padding:7px 4px}
+        }
         .details-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(0,0,0,.08);font-size:14px}
         .details-row:first-of-type{border-top:none}
       `}</style>
@@ -233,21 +258,34 @@ export default function Customers() {
             <p style={{ margin: 0, color: "#555" }}>No customers yet.</p>
           ) : null}
           <div className="customers-grid">
-            {customers.map((c) => (
+            {customers.map((c) => {
+              const displayName = c.full_name || c.username || `Customer ${c.id}`;
+              const initials = displayName.trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase() || "C";
+              const subLabel = c.full_name && c.username ? `@${c.username}` : c.email || "";
+              return (
               <div key={c.id} className="customer-card">
-                <strong>{c.full_name || c.username || `Customer ${c.id}`}</strong>
-                <div>{c.phone || "No phone recorded"}</div>
-                {c.email ? <div>{c.email}</div> : null}
-                <button
-                  type="button"
-                  className="view-btn"
-                  onClick={() => handleView(c)}
-                  aria-expanded={selected?.id === c.id}
-                >
-                  View
-                </button>
+                <div className="customer-card__head">
+                  <span className="customer-card__avatar" aria-hidden="true">{initials}</span>
+                  <div className="customer-card__title">
+                    <strong className="customer-card__name">{displayName}</strong>
+                    {subLabel ? <span className="customer-card__sub">{subLabel}</span> : null}
+                  </div>
+                </div>
+                <div className="customer-card__body">
+                  {c.phone ? <div className="customer-card__line">{c.phone}</div> : <div className="customer-card__line customer-card__missing">No phone recorded</div>}
+                  {c.email ? <div className="customer-card__line" title={c.email}>{c.email}</div> : null}
+                  <button
+                    type="button"
+                    className="view-btn"
+                    onClick={() => handleView(c)}
+                    aria-expanded={selected?.id === c.id}
+                  >
+                    View
+                  </button>
+                </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </main>
