@@ -46,7 +46,14 @@ export default function Patients() {
   const [showRegisterForm, setShowRegisterForm] = useState(!isAdmin);
   const isAdminRoute = pathname?.startsWith("/admin/") ?? isAdmin;
   const basePath = isAdminRoute ? "/admin/patients" : "/patients";
+  const formPath = `${basePath}/form`;
   const physicallyPath = `${basePath}/physically`;
+  // trailingSlash is enabled, so normalize "/patients/form/" -> "/form".
+  const isFormRoute = (pathname || "").replace(/\/+$/, "").endsWith("/form");
+  // Split view (doctor/customer /patients routes only): the list lives on
+  // /patients; the registration form lives on /patients/form and opens
+  // when "+ Register Patient" (or Edit) is tapped. Admin keeps inline.
+  const isSplitView = !isAdminRoute && (pathname?.startsWith("/patients") ?? false);
   const step = pathname?.includes("/physically") ? 2 : 1;
   const isProcess = Boolean(pathname?.startsWith("/patients") || pathname?.startsWith("/admin/patients"));
   const effectiveShowForm = isProcess ? true : showRegisterForm;
@@ -93,7 +100,7 @@ export default function Patients() {
       }
     } catch (_err) {}
     if (step === 2 && !(draft?.form?.name && draft?.form?.species)) {
-      router.replace(basePath);
+      router.replace(isSplitView ? formPath : basePath);
     }
   }
 
@@ -118,7 +125,8 @@ export default function Patients() {
 
   function goBack() {
     persistDraft(form, editingId, photoDataUrl, photoPreviewUrl);
-    router.push(basePath);
+    // Step 2 goes back to the step-1 form; step 1 goes to the list.
+    router.push(step === 2 ? (isSplitView ? formPath : basePath) : basePath);
   }
 
   useEffect(() => {
@@ -374,6 +382,12 @@ export default function Patients() {
     if (fileRef.current) fileRef.current.value = "";
   }
 
+  // Cancel (edit mode): clear the form; in split view return to the list.
+  function cancelEdit() {
+    clearForm();
+    if (isSplitView) router.push(basePath);
+  }
+
   function startEdit(p) {
     setShowRegisterForm(true);
     const rawGender = String(p.gender || "").trim();
@@ -398,7 +412,8 @@ export default function Patients() {
     setPhotoDataUrl(existingPhoto);
     setPhotoPreviewUrl(existingPhoto);
     persistDraft(nextForm, p.id, existingPhoto, existingPhoto);
-    if (step !== 1) router.push(basePath);
+    if (isSplitView) router.push(formPath);
+    else if (step !== 1) router.push(basePath);
   }
 
   async function handleDelete(id) {
@@ -552,7 +567,7 @@ export default function Patients() {
       )}
       <main className="crud-main">
       <div className="crud-content">
-      {effectiveShowForm && (
+      {(effectiveShowForm && (!isSplitView || isFormRoute || step === 2)) && (
       <form onSubmit={step === 2 ? handleSubmit : (e) => e.preventDefault()}>
         {step === 1 ? (
         <>
@@ -676,7 +691,8 @@ export default function Patients() {
           <img className="patient-photo" src={photoPreviewUrl} alt="Selected patient" />
         ) : null}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+          {isSplitView ? <button type="button" onClick={goBack}>Back to Patients</button> : null}
+          {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
         </div>
         </>
         ) : null}
@@ -751,14 +767,14 @@ export default function Patients() {
           <button type="submit">
             {editingId ? "Update Patient" : "Add Patient"}
           </button>
-          {editingId ? <button type="button" onClick={clearForm}>Cancel</button> : null}
+          {editingId ? <button type="button" onClick={cancelEdit}>Cancel</button> : null}
         </div>
         </>
         ) : null}
       </form>
       )}
       <p className={status ? (/could not|failed|required|not found|already|invalid|must|only images|no appointments|logged customer/i.test(status) ? "status-msg error" : "status-msg success") : "status-msg"}>{status}</p>
-      {step === 1 ? (
+      {(step === 1 && (!isSplitView || !isFormRoute)) ? (
       <section className="crud-panel">
         <div
           style={{
@@ -783,7 +799,25 @@ export default function Patients() {
             }}
             style={{ width: "auto", flex: "1 1 180px", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(0,0,0,.2)", background: "#fff", color: "#111" }}
           />
-{!isProcess ? (
+{isSplitView && !isFormRoute ? (
+          <button
+            type="button"
+            onClick={() => router.push(formPath)}
+            style={{
+              width: "auto",
+              flexShrink: 0,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "#fff",
+              border: "1px solid rgba(0,0,0,.2)",
+              color: "#111",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            + Register Patient
+          </button>
+          ) : !isProcess ? (
           <button
             type="button"
             onClick={() => setShowRegisterForm((v) => !v)}
@@ -826,7 +860,7 @@ export default function Patients() {
         </div>
         {patients.length === 0 ? (
           <p style={{ margin: 0, color: "#555" }}>
-            {patientSearch ? `No patients match "${patientSearch}".` : "No patients yet — add one with the form above 🐾"}
+            {patientSearch ? `No patients match "${patientSearch}".` : isSplitView ? "No patients yet — tap + Register Patient to add one 🐾" : "No patients yet — add one with the form above 🐾"}
           </p>
         ) : null}
       <div className="crud-list">

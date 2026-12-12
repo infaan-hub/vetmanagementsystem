@@ -62,7 +62,16 @@ await page.evaluate((l) => {
   localStorage.setItem("role", "customer"); localStorage.setItem("username", l.user.username); localStorage.setItem("email", l.user.email);
 }, loginRes.data);
 await page.goto(BASE + "/patients/", { waitUntil: "domcontentloaded" });
-await page.waitForSelector('input[name="name"]', { timeout: 20000 });
+await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b => b.textContent.trim().includes("Register Patient")), { timeout: 20000 });
+check("list page: heading/search/export shown, no form until Register tapped", !(await page.$('input[name="name"]')) && (await page.evaluate(() => document.querySelector(".crud-panel")?.textContent || "")).includes("Export CSV"));
+for (let i = 0; i < 20; i++) {
+  await page.evaluate(() => { [...document.querySelectorAll("button")].find(b => b.textContent.trim().includes("Register Patient"))?.click(); });
+  try {
+    await page.waitForFunction(() => location.pathname.includes("/patients/form") && !!document.querySelector('input[name="name"]'), { timeout: 1000 });
+    break;
+  } catch {}
+}
+check("register tap: form opens at /patients/form/", page.url().includes("/patients/form"));
 await new Promise(r => setTimeout(r, 800));
 
 const formText = () => page.evaluate(() => document.querySelector(".crud-content form")?.textContent || "");
@@ -99,7 +108,7 @@ check("step2: step1 fields gone, no Step indicator", !(await page.$('input[name=
 
 // Back retains + photo restored
 await clickBtn("Back");
-await page.waitForFunction(() => (location.pathname === "/patients/" || location.pathname === "/patients") && document.querySelector('input[name="name"]')?.value === "ProcessPet", { timeout: 15000 });
+await page.waitForFunction(() => location.pathname.includes("/patients/form") && document.querySelector('input[name="name"]')?.value === "ProcessPet", { timeout: 15000 });
 check("back: step1 values retained", true);
 await page.waitForSelector('.crud-content form img.patient-photo', { timeout: 15000 }).catch(() => {});
 check("back: photo preview restored from draft", !!(await page.$('.crud-content form img.patient-photo')));
@@ -132,10 +141,11 @@ check("api: patient saved with both steps' fields + photo", !!created && created
 // Direct guard: physically without draft redirects to /patients/
 await page.evaluate(() => sessionStorage.removeItem("patientProcessDraft"));
 await page.goto(BASE + "/patients/physically/", { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => (location.pathname === "/patients/" || location.pathname === "/patients") && !!document.querySelector('input[name="name"]'), { timeout: 20000 }).catch(() => {});
-check("guard: /patients/physically/ without draft redirects to /patients/", page.url().includes("/patients") && !page.url().includes("/physically"), page.url());
+await page.waitForFunction(() => location.pathname.includes("/patients/form") && !!document.querySelector('input[name="name"]'), { timeout: 20000 }).catch(() => {});
+check("guard: /patients/physically/ without draft redirects to /patients/form/", page.url().includes("/patients/form"), page.url());
 
 // Edit flow
+await page.goto(BASE + "/patients/", { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => (document.querySelector(".crud-list")?.textContent || "").includes("ProcessPet"), { timeout: 20000 });
 await page.evaluate(() => {
   const card = [...document.querySelectorAll(".crud-record-card")].find(c => c.textContent.includes("ProcessPet"));
@@ -169,7 +179,14 @@ await page.evaluate((l) => {
   sessionStorage.removeItem("patientProcessDraft");
 }, docLogin.data);
 await page.goto(BASE + "/patients/", { waitUntil: "domcontentloaded" });
-await page.waitForSelector('input[name="name"]', { timeout: 20000 });
+await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b => b.textContent.trim().includes("Register Patient")), { timeout: 20000 });
+for (let i = 0; i < 20; i++) {
+  await page.evaluate(() => { [...document.querySelectorAll("button")].find(b => b.textContent.trim().includes("Register Patient"))?.click(); });
+  try {
+    await page.waitForFunction(() => location.pathname.includes("/patients/form") && !!document.querySelector('input[name="name"]'), { timeout: 1000 });
+    break;
+  } catch {}
+}
 await page.type('input[name="name"]', "DoctorPetUI");
 await page.type('input[name="species"]', "Dog");
 await page.type('input[name="breed"]', "Poodle");
